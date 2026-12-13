@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.openapi import (
@@ -7,16 +8,24 @@ from app.api.openapi import (
     INVALID_REFRESH_RESPONSE,
     TOKEN_PAIR_RESPONSE,
     TOO_MANY_REQUESTS_RESPONSE,
+    error_response,
 )
 from app.db.session import get_db
 from app.rate_limit import TOO_MANY_REQUESTS_DETAIL, limiter, login_limit, register_limit
-from app.schemas.auth import RefreshRequest, TokenResponse, UserLogin, UserRegister
+from app.schemas.auth import (
+    RefreshRequest,
+    RegistrationPending,
+    TokenResponse,
+    UserLogin,
+    UserRegister,
+)
 from app.services import auth as auth_service
 from app.services.auth import (
     EmailAlreadyRegisteredError,
     InvalidCredentialsError,
     InvalidRefreshTokenError,
 )
+from app.services.registration_codes import CodeDeliveryFailed, CodeThrottled
 from app.services.tokens import TokenDecodeError, TokenExpiredError
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -31,12 +40,21 @@ router = APIRouter(prefix="/auth", tags=["auth"])
         "Создаёт пользователя и выдаёт пару JWT access/refresh. Email нормализуется: "
         "пробелы по краям удаляются, символы приводятся к нижнему регистру. "
         "Пароль содержит минимум 8 символов, хотя бы одну букву и цифру, не более 72 байт UTF-8. "
-        "Сроки действия токенов задаются настройками сервиса."
+        "Если на этот email уже оформляли заказ без регистрации, отправляет код на почту "
+        "и возвращает 202 без токенов. Код действует 10 минут, повторная отправка через минуту."
     ),
     responses={
         201: TOKEN_PAIR_RESPONSE,
+        202: {
+            "model": RegistrationPending,
+            "description": "Подтвердите email гостя кодом из письма.",
+        },
         409: EMAIL_CONFLICT_RESPONSE,
-        429: TOO_MANY_REQUESTS_RESPONSE,
+        429: {
+            **TOO_MANY_REQUESTS_RESPONSE,
+            "description": "Превышен лимит запросов или повторных отправок кода. Повторите через Retry-After секунд.",
+        },
+        503: error_response("Не удалось отправить код.", unavailable="Email delivery unavailable"),
     },
 )
 @limiter.limit(register_limit, error_message=TOO_MANY_REQUESTS_DETAIL)
@@ -44,18 +62,29 @@ async def register(
     request: Request,
     body: UserRegister,
     db: AsyncSession = Depends(get_db),
-) -> TokenResponse:
+) -> TokenResponse | JSONResponse:
     try:
-        _, access_token, refresh_token = await auth_service.register_user(
+        result = await auth_service.register_user(
             db,
             email=str(body.email),
             password=body.password,
         )
+    except CodeThrottled as exc:
+        raise HTTPException(
+            status_code=429,
+            detail=TOO_MANY_REQUESTS_DETAIL,
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
+    except CodeDeliveryFailed as exc:
+        raise HTTPException(status_code=503, detail="Email delivery unavailable") from exc
     except EmailAlreadyRegisteredError as exc:
         raise HTTPException(
             status_code=409,
             detail="User with this email already exists",
         ) from exc
+    if result is None:
+        return JSONResponse(status_code=202, content=RegistrationPending().model_dump())
+    _, access_token, refresh_token = result
     return TokenResponse(access_token=access_token, refresh_token=refresh_token)
 
 

@@ -42,6 +42,10 @@ class UserRegister(BaseModel):
         return value
 
 
+class RegistrationPending(BaseModel):
+    detail: str = "Email verification required"
+
+
 class UserLogin(BaseModel):
     email: EmailStr = Field(
         max_length=254,

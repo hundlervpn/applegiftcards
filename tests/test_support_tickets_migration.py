@@ -48,7 +48,7 @@ async def test_support_migration_upgrade_downgrade_preserves_financial_history()
                 ),
                 {"user_id": user_id, "items": '[{"nominal_usd": 10}]'},
             )
-        alembic(url, "upgrade", "head")
+        alembic(url, "upgrade", "0005_support_tickets")
         async with engine.begin() as conn:
             revision = await conn.scalar(text("SELECT version_num FROM alembic_version"))
             assert revision == "0005_support_tickets"
