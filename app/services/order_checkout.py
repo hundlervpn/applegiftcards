@@ -19,13 +19,14 @@ async def create_one_time_order_checkout(
     nominal_usd: int,
     settings: Settings,
     *,
-    is_subscription: bool = False,
+    subscription_owner_id: int | None = None,
 ) -> OneTimeOrderCheckout:
     try:
         order = await create_one_time_order(
             session,
             email=email,
             nominal_usd=nominal_usd,
+            owner_id=subscription_owner_id,
         )
         payment_session = await create_payment(
             shop_id=settings.yookassa_shop_id,
@@ -33,7 +34,7 @@ async def create_one_time_order_checkout(
             order_id=order.id,
             amount_rub=order.total_amount_rub,
             return_url=settings.payment_return_url,
-            save_payment_method=is_subscription,
+            save_payment_method=subscription_owner_id is not None,
         )
         await session.commit()
     except Exception:

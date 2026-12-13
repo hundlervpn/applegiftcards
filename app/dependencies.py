@@ -17,9 +17,11 @@ _bearer_scheme = HTTPBearer(
     auto_error=False,
 )
 
+BearerCredentials = Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)]
+
 
 async def get_current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+    credentials: BearerCredentials,
     session: AsyncSession = Depends(get_db),
 ) -> User:
     """Достаёт Bearer-токен из заголовка Authorization и возвращает активного пользователя.
@@ -61,4 +63,11 @@ async def get_current_user(
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
-__all__ = ["Settings", "get_settings", "get_db", "get_current_user", "CurrentUser"]
+__all__ = [
+    "Settings",
+    "get_settings",
+    "get_db",
+    "get_current_user",
+    "CurrentUser",
+    "BearerCredentials",
+]

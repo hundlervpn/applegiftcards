@@ -24,16 +24,20 @@ async def create_one_time_order(
     session: AsyncSession,
     email: str,
     nominal_usd: int,
+    *,
+    owner_id: int | None = None,
 ) -> Order:
     price = await prices_repo.get_by_nominal(session, nominal_usd)
     if price is None:
         raise NominalNotForSaleError(nominal_usd)
 
-    user = await users_repo.get_or_create(session, email.strip().lower())
+    if owner_id is None:
+        user = await users_repo.get_or_create(session, email)
+        owner_id = user.id
     order = await orders_repo.add(
         session,
         Order(
-            user_id=user.id,
+            user_id=owner_id,
             status=OrderStatus.pending_payment,
             items=[
                 {

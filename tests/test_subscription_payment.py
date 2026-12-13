@@ -27,6 +27,7 @@ from app.services.order_fulfillment import (
 )
 from app.services.payment_webhooks import verify_yookassa_notification
 from app.services.payments import create_payment
+from app.services.tokens import create_access_token
 
 with patch.dict(
     os.environ,
@@ -244,9 +245,10 @@ async def test_checkout_requests_saved_payment_method_only_for_subscription():
             email="buyer@example.com",
             nominal_usd=10,
             settings=settings,
-            is_subscription=True,
+            subscription_owner_id=7,
         )
 
+    assert mock_order.await_args.kwargs["owner_id"] == 7
     mock_payment.assert_awaited_once_with(
         shop_id="test-shop",
         secret_key="test-secret",
@@ -259,6 +261,7 @@ async def test_checkout_requests_saved_payment_method_only_for_subscription():
 
 def test_order_endpoint_forwards_subscription_flag():
     session = _FakeSession()
+    session.get = AsyncMock(return_value=User(id=7, email="buyer@example.com", is_active=True))
     settings = _settings()
     app = create_app()
 
@@ -279,6 +282,7 @@ def test_order_endpoint_forwards_subscription_flag():
             )
             subscribed = client.post(
                 "/api/v1/orders/one-time",
+                headers={"Authorization": f"Bearer {create_access_token(7)}"},
                 json={
                     "email": "buyer@example.com",
                     "nominal_usd": 10,
@@ -297,11 +301,11 @@ def test_order_endpoint_forwards_subscription_flag():
         app.dependency_overrides.clear()
 
     assert subscribed.status_code == 201
-    assert subscribed_call.kwargs["is_subscription"] is True
+    assert subscribed_call.kwargs["subscription_owner_id"] == 7
     assert subscribed_call.kwargs["email"] == "buyer@example.com"
     assert subscribed_call.kwargs["nominal_usd"] == 10
     assert one_time.status_code == 201
-    assert one_time_call.kwargs["is_subscription"] is False
+    assert one_time_call.kwargs["subscription_owner_id"] is None
 
 
 async def test_verify_reads_saved_method_from_yookassa_not_from_webhook():

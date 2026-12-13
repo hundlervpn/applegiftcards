@@ -6,7 +6,10 @@ from app.models.price import ALLOWED_NOMINALS
 class OneTimeOrderCreate(BaseModel):
     email: EmailStr = Field(max_length=254)
     nominal_usd: int
-    is_subscription: bool = False
+    is_subscription: bool = Field(
+        default=False,
+        description="Для автопродления требуется Bearer-токен владельца указанного email.",
+    )
 
     @field_validator("nominal_usd")
     @classmethod
