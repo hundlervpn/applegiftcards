@@ -12,6 +12,7 @@ post {
 
 headers {
   Accept: application/json
+  Authorization: Bearer {{authToken}}
   Content-Type: application/json
 }
 
@@ -41,7 +42,7 @@ tests {
 }
 
 docs {
-  Первый заказ подписки через one-time: нужен для проверки /me/subscriptions и отмены. Для отдельной ручной проверки обычной разовой покупки скопируйте только этот запрос и задайте is_subscription=false. Полный сценарий коллекции требует true.
+  Для подписки передайте Bearer {{authToken}} и email владельца токена. Полный сценарий коллекции требует is_subscription=true. Для разовой покупки укажите false и уберите заголовок Authorization.
 }
 
 example {
@@ -53,6 +54,7 @@ example {
     mode: json
     headers: {
       Accept: application/json
+      Authorization: Bearer {{authToken}}
       Content-Type: application/json
     }
 

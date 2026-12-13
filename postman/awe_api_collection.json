@@ -907,10 +907,14 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}"
               }
             ],
             "url": "{{baseUrl}}/api/v1/orders/one-time",
-            "description": "Первый заказ подписки через one-time: нужен для проверки /me/subscriptions и отмены. Для отдельной ручной проверки обычной разовой покупки скопируйте только этот запрос и задайте is_subscription=false. Полный сценарий коллекции требует true.",
+            "description": "Для подписки передайте Bearer {{authToken}} и email владельца токена. Полный сценарий коллекции требует is_subscription=true. Для разовой покупки укажите false и уберите заголовок Authorization.",
             "auth": {
               "type": "noauth"
             },
@@ -937,10 +941,14 @@
                   {
                     "key": "Content-Type",
                     "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{authToken}}"
                   }
                 ],
                 "url": "{{baseUrl}}/api/v1/orders/one-time",
-                "description": "Первый заказ подписки через one-time: нужен для проверки /me/subscriptions и отмены. Для отдельной ручной проверки обычной разовой покупки скопируйте только этот запрос и задайте is_subscription=false. Полный сценарий коллекции требует true.",
+                "description": "Для подписки передайте Bearer {{authToken}} и email владельца токена. Полный сценарий коллекции требует is_subscription=true. Для разовой покупки укажите false и уберите заголовок Authorization.",
                 "auth": {
                   "type": "noauth"
                 },
