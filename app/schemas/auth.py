@@ -24,6 +24,13 @@ class UserRegister(BaseModel):
         examples=["DemoPass123"],
         json_schema_extra={"format": "password", "writeOnly": True},
     )
+    verification_code: str | None = Field(
+        default=None,
+        pattern=r"^[0-9]{8}$",
+        description="Только после ответа 202. Передайте 8 цифр из письма строкой, включая начальные нули.",
+        examples=[None, "01234567"],
+        json_schema_extra={"writeOnly": True},
+    )
 
     @field_validator("email", mode="before")
     @classmethod
