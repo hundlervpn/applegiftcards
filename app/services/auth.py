@@ -1,3 +1,4 @@
+import asyncio
 import logging
 
 from sqlalchemy.exc import IntegrityError
@@ -27,24 +28,32 @@ async def register_user(
     session: AsyncSession,
     email: str,
     password: str,
+    verification_code: str | None = None,
 ) -> tuple[User, str, str] | None:
     normalized = email.strip().lower()
-    existing = await users_repo.get_by_email(session, normalized, for_update=True)
-    if existing is not None:
-        if not existing.is_active or existing.hashed_password is not None:
+    user = await users_repo.get_by_email(session, normalized, for_update=True)
+    if user is not None:
+        if not user.is_active or user.hashed_password is not None:
             raise EmailAlreadyRegisteredError(normalized)
-        await registration_codes.send_code(session, existing)
-        return None
-
-    user = User(email=normalized, hashed_password=hash_password(password))
-    try:
-        async with session.begin_nested():
-            session.add(user)
-            await session.flush()
-    except IntegrityError as exc:
-        raise EmailAlreadyRegisteredError(normalized) from exc
+        if verification_code is None:
+            await registration_codes.send_code(session, user)
+            return None
+        await registration_codes.consume_code(session, user, verification_code)
+        user.hashed_password = await asyncio.to_thread(hash_password, password)
+    else:
+        if verification_code is not None:
+            raise registration_codes.InvalidRegistrationCode()
+        user = User(
+            email=normalized, hashed_password=await asyncio.to_thread(hash_password, password)
+        )
+        try:
+            async with session.begin_nested():
+                session.add(user)
+                await session.flush()
+        except IntegrityError as exc:
+            raise EmailAlreadyRegisteredError(normalized) from exc
     await session.commit()
-    logger.info("Registered new user id=%s", user.id)
+    logger.info("Completed registration for user id=%s", user.id)
     return user, *tokens.issue_token_pair(user.id)
 
 

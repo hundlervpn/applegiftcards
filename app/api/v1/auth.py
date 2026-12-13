@@ -25,7 +25,11 @@ from app.services.auth import (
     InvalidCredentialsError,
     InvalidRefreshTokenError,
 )
-from app.services.registration_codes import CodeDeliveryFailed, CodeThrottled
+from app.services.registration_codes import (
+    CodeDeliveryFailed,
+    CodeThrottled,
+    InvalidRegistrationCode,
+)
 from app.services.tokens import TokenDecodeError, TokenExpiredError
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -41,7 +45,10 @@ router = APIRouter(prefix="/auth", tags=["auth"])
         "пробелы по краям удаляются, символы приводятся к нижнему регистру. "
         "Пароль содержит минимум 8 символов, хотя бы одну букву и цифру, не более 72 байт UTF-8. "
         "Если на этот email уже оформляли заказ без регистрации, отправляет код на почту "
-        "и возвращает 202 без токенов. Код действует 10 минут, повторная отправка через минуту."
+        "и возвращает 202 без токенов. Код действует 10 минут, повторная отправка через минуту. "
+        "После 202 повторите запрос с тем же email, выбранным паролем и verification_code. "
+        "После пяти ошибок дождитесь истечения срока кода и запросите новый. "
+        "При успехе вернётся 201 с токенами, прежние заказы и подписки сохранятся."
     ),
     responses={
         201: TOKEN_PAIR_RESPONSE,
@@ -49,6 +56,10 @@ router = APIRouter(prefix="/auth", tags=["auth"])
             "model": RegistrationPending,
             "description": "Подтвердите email гостя кодом из письма.",
         },
+        400: error_response(
+            "Код подтверждения неверен, просрочен или исчерпаны попытки.",
+            invalid="Invalid or expired verification code",
+        ),
         409: EMAIL_CONFLICT_RESPONSE,
         429: {
             **TOO_MANY_REQUESTS_RESPONSE,
@@ -68,7 +79,10 @@ async def register(
             db,
             email=str(body.email),
             password=body.password,
+            verification_code=body.verification_code,
         )
+    except InvalidRegistrationCode as exc:
+        raise HTTPException(status_code=400, detail="Invalid or expired verification code") from exc
     except CodeThrottled as exc:
         raise HTTPException(
             status_code=429,
