@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User
 from app.repositories import users as users_repo
-from app.services import tokens
+from app.services import registration_codes, tokens
 from app.services.security import hash_password, verify_password
 
 logger = logging.getLogger(__name__)
@@ -27,10 +27,14 @@ async def register_user(
     session: AsyncSession,
     email: str,
     password: str,
-) -> tuple[User, str, str]:
+) -> tuple[User, str, str] | None:
     normalized = email.strip().lower()
-    if await users_repo.get_by_email(session, normalized) is not None:
-        raise EmailAlreadyRegisteredError(normalized)
+    existing = await users_repo.get_by_email(session, normalized, for_update=True)
+    if existing is not None:
+        if not existing.is_active or existing.hashed_password is not None:
+            raise EmailAlreadyRegisteredError(normalized)
+        await registration_codes.send_code(session, existing)
+        return None
 
     user = User(email=normalized, hashed_password=hash_password(password))
     try:

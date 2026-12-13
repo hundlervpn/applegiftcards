@@ -5,9 +5,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.user import User
 
 
-async def get_by_email(session: AsyncSession, email: str) -> User | None:
+async def get_by_email(
+    session: AsyncSession, email: str, *, for_update: bool = False
+) -> User | None:
     email = email.strip().lower()
-    return await session.scalar(select(User).where(User.email == email))
+    statement = select(User).where(User.email == email)
+    if for_update:
+        statement = statement.with_for_update(key_share=True).execution_options(
+            populate_existing=True
+        )
+    return await session.scalar(statement)
 
 
 async def get_by_id(session: AsyncSession, user_id: int) -> User | None:

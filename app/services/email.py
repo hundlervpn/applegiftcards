@@ -40,7 +40,7 @@ def _smtp_password(settings) -> str:
     return password
 
 
-async def _deliver(message: EmailMessage, *, failure_log: str) -> None:
+async def _deliver(message: EmailMessage, *, failure_log: str, sensitive: bool = False) -> None:
     settings = get_settings()
     password = _smtp_password(settings)
     tls_options = (
@@ -57,8 +57,24 @@ async def _deliver(message: EmailMessage, *, failure_log: str) -> None:
             **tls_options,
         )
     except aiosmtplib.SMTPException:
-        logger.exception(failure_log)
+        if sensitive:
+            logger.warning(failure_log)
+        else:
+            logger.exception(failure_log)
         raise
+
+
+async def send_registration_code(recipient: str, code: str, minutes: int) -> None:
+    message = EmailMessage()
+    message["From"] = get_settings().smtp_from_email
+    message["To"] = recipient
+    message["Subject"] = "Подтверждение регистрации в AWE"
+    message.set_content(
+        f"Код подтверждения регистрации: {code}\n\n"
+        f"Код действует {minutes} минут. Никому его не сообщайте. "
+        "Если вы не запрашивали регистрацию, проигнорируйте это письмо."
+    )
+    await _deliver(message, failure_log="Failed to send registration email", sensitive=True)
 
 
 def build_gift_card_email(delivery: GiftCardDelivery, from_email: str) -> EmailMessage:
