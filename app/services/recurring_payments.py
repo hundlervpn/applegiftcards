@@ -157,6 +157,7 @@ async def charge_subscription(
         await session.rollback()
         raise RecurringChargeNotAllowed("nominal is not for sale")
 
+    amount_rub = locked.renewal_price_rub or price.price_rub
     user = await users_repo.get_by_id(session, locked.user_id)
     if user is None or not user.is_active or not user.email:
         await session.rollback()
@@ -182,7 +183,7 @@ async def charge_subscription(
         payment = await create_recurring_payment(
             shop_id=settings.yookassa_shop_id,
             secret_key=settings.yookassa_secret_key,
-            amount_rub=price.price_rub,
+            amount_rub=amount_rub,
             payment_method_id=token,
             idempotence_key=idempotence_key,
             description=f"Подписка №{locked.id}",
@@ -238,7 +239,7 @@ async def charge_subscription(
         payment.paid,
         payment.currency,
         payment.amount_value,
-        price.price_rub,
+        amount_rub,
     ):
         logger.warning(
             "Recurring charge for subscription %s was not successful: %s %s %s",
@@ -262,22 +263,24 @@ async def charge_subscription(
                     {
                         "nominal_usd": locked.nominal_usd,
                         "quantity": 1,
-                        "price_rub": _price_rub_json(price.price_rub),
+                        "price_rub": _price_rub_json(amount_rub),
                     }
                 ],
-                total_amount_rub=price.price_rub,
+                total_amount_rub=amount_rub,
                 paid_at=datetime.now(timezone.utc),
             ),
         )
         card.status = GiftCardStatus.reserved
         card.order_id = order.id
-        card.sale_price_rub = price.price_rub
+        card.sale_price_rub = amount_rub
         await session.flush()
         card.status = GiftCardStatus.sold
 
         locked.status = SubscriptionStatus.active
         locked.next_billing_at = expected_billing_at + _BILLING_PERIOD
         locked.dunning_attempts = 0
+        locked.renewal_price_rub = None
+        locked.renewal_notified_at = None
         delivery = GiftCardDelivery(
             order_id=order.id,
             recipient_email=recipient_email,
