@@ -1,0 +1,22 @@
+name: lite
+version: 1
+description: Изменения требований и список проверок
+artifacts:
+  - id: specs
+    generates: specs/**/*.md
+    description: Изменения поведения по областям сервиса
+    template: specs/spec.md
+    instruction: |
+      Используй путь specs/<область>/spec.md и названия из openspec/specs/.
+      Выбери ADDED, MODIFIED или REMOVED Requirements. Для MODIFIED приведи
+      требование целиком со всеми сохраняемыми сценариями. Для REMOVED
+      укажи причину и путь перехода. Оставь только нужные разделы.
+    requires: []
+  - id: tasks
+    generates: tasks.md
+    description: Шаги реализации и проверки сценариев
+    template: tasks.md
+    requires: [specs]
+apply:
+  requires: [tasks]
+  tracks: tasks.md

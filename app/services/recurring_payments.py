@@ -1,6 +1,6 @@
 """Безакцептное списание периода подписки по сохранённому токену ЮKassa.
 
-См. docs/sdd-scrum-36-recurring-payments.md и docs/sdd-scrum-38-dunning-management.md
+См. openspec/specs/recurring-billing/spec.md
 """
 
 import asyncio

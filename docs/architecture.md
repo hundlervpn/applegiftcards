@@ -1,6 +1,6 @@
 # Архитектура бэкенда «Окно в Европу» (AWE)
 
-Документ описывает архитектурные принципы, структуру слоёв и инженерные решения бэкенда сервиса продажи карт Apple Gift Cards и регулярных подписок. Документ служит практическим руководством для команды и обоснованием проектных решений для защиты на контрольных точках (КТ).
+Здесь описаны слои приложения и путь заказа от резервирования карты до выдачи кода. Требования к сервису собраны в [OpenSpec](../openspec/specs/).
 
 ---
 
@@ -95,7 +95,7 @@ flowchart TD
 * **Что делает:**
   - Содержит специализированные методы выборки и мутации данных:
     - `inventory.py`: атомарный захват карт через `with_for_update(skip_locked=True)` для исключения коллизий между параллельными покупками.
-    - `subscriptions.py`: выборка подписок на списание `list_active_due_for_billing` и строчная блокировка подписки `get_for_update` с `populate_existing=True`.
+    - `subscriptions.py`: выбор очередной подписки через `lock_next_due_for_billing` и блокировка строки через `get_for_update` с `populate_existing=True`.
     - `orders.py`: постраничная загрузка истории заказов с подсчётом `total` до пагинации.
   - Оптимизирует SQL: выполняет явные `join` и предотвращает N+1 запросы.
 * **Что запрещено:**
@@ -134,11 +134,11 @@ flowchart TD
    - Если два покупателя одновременно покупают карту одного номинала, СУБД блокирует строки независимо: каждый процесс мгновенно захватывает свою карту без взаимных блокировок (deadlocks) и ожидания.
 2. **Pre-flight проверка склада при автосписании подписки:**
    - Перед отправкой запроса на безакцептное списание в ЮKassa сервис блокирует карту на складе и проверяет читаемость шифртекста кодов.
-   - Если карт нет в наличии или ключ шифрования повреждён, транзакция откатывается **до** обращения к банку. Покупатель не может оказаться в ситуации, когда деньги списаны, а выдать карту невозможно.
+   - Если карт нет в наличии или ключ шифрования повреждён, транзакция откатывается **до** обращения к банку. Так сервис исключает списание при заранее известной нехватке товара.
 3. **Идемпотентность платежей:**
-   - Для разовых заказов: `Idempotence-Key = uuid5(NAMESPACE_URL, f"order:{order_id}")`.
-   - Для регулярных подписок: `Idempotence-Key = uuid5(NAMESPACE_URL, f"subscription:{id}:{UTC_DATE}")`.
-   - Повторные запросы или сбои сети в течение суток обращаются к тому же платежу в ЮKassa, исключая дублирующие списания.
+   - Ключ разового заказа — `uuid5(NAMESPACE_URL, f"giftcodes:yookassa:order:{order_id}")`.
+   - Ключ списания по подписке — `uuid5(NAMESPACE_URL, f"giftcodes:yookassa:subscription:{id}:{UTC_DATE}")`.
+   - Повтор для того же заказа или той же даты списания в UTC использует прежний ключ. При переносе попытки на другую дату ключ меняется.
 
 ### 3.4. Отсутствие дрифта календарного биллинга
 При автопродлении подписки дата следующего платежа рассчитывается не от времени фактического запуска воркера (`datetime.now()`), а от плановой даты предыдущего периода:
@@ -155,37 +155,44 @@ $$\text{next\_billing\_at} = \text{previous\_next\_billing\_at} + 30\text{ days}
 sequenceDiagram
     autonumber
     actor User as Покупатель
-    participant API as app/api/v1/orders.py
-    participant Svc as app/services/order_checkout.py
+    participant API as API
+    participant Svc as Сервисы заказов и платежей
     participant Repo as app/repositories/
     participant Yoo as ЮKassa API
     participant DB as PostgreSQL
 
     User->>API: POST /api/v1/orders/one-time {nominal_usd: 10, email: "..."}
-    API->>Svc: create_order_with_reservation(...)
-    Svc->>Repo: lock_available_cards(10, qty=1)
+    API->>Svc: create_one_time_order_checkout(...)
+    Svc->>Repo: Создать заказ pending_payment
+    Svc->>Repo: Взять свободную карту номиналом $10
     Repo->>DB: SELECT ... FOR UPDATE SKIP LOCKED
     DB-->>Repo: Card (status=available)
-    Svc->>Repo: create Order(status=pending_payment), Card(status=reserved)
-    Svc->>DB: commit()
+    Svc->>Repo: Зарезервировать карту за заказом
     Svc->>Yoo: POST /v3/payments (capture=true, return_url)
     Yoo-->>Svc: confirmation_url, payment_id
-    Svc-->>API: OrderOut + confirmation_url
-    API-->>User: 201 Created {confirmation_url}
+    Svc->>DB: commit()
+    Svc-->>API: order_id, payment_url
+    API-->>User: 201 Created {order_id, payment_url}
 
     Note over User,Yoo: Покупатель оплачивает заказ на стороне банка
 
     Yoo->>API: POST /api/v1/payments/webhook {event: payment.succeeded}
+    API->>Svc: verify_yookassa_notification(...)
+    Svc->>Yoo: GET /v3/payments/{id}
+    Yoo-->>Svc: Подтверждённые данные платежа
+    Svc-->>API: VerifiedPayment
     API->>Svc: fulfill_verified_payment(...)
     Svc->>DB: Order(status=paid), Card(status=sold) commit()
-    Svc--)User: Фоновая отправка email с расшифрованным кодом
+    Svc-->>API: Данные для доставки
+    API-->>Yoo: 200 OK
+    API--)User: Фоновая отправка email с расшифрованным кодом
 ```
 
 ---
 
 ## 5. Документация и версионирование API
 
-- Все публичные эндпоинты версионируются через префикс `/api/v1/`.
+- Бизнес-эндпоинты используют префикс `/api/v1/`. Проверка состояния доступна по `/health`.
 - Документация OpenAPI 3.1 генерируется автоматически и доступна по адресу `/docs` (Swagger UI) и `/redoc`.
 - Для интерактивного тестирования в Swagger UI настроена схема авторизации `BearerAuth` (JWT), позволяющая тестировать закрытые эндпоинты личного кабинета прямо из браузера.
 - Все DTO снабжены реалистичными примерами (`examples`) и описаниями (`description`), а поля паролей маскируются с помощью атрибута `writeOnly: True`.

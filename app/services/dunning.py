@@ -1,6 +1,6 @@
 """Повтор неудачного автосписания и закрытие подписки после трёх отказов.
 
-См. docs/sdd-scrum-38-dunning-management.md
+См. openspec/specs/recurring-billing/spec.md
 """
 
 from dataclasses import dataclass
