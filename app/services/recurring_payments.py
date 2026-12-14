@@ -27,7 +27,6 @@ from app.services.dunning import (
     TRANSPORT_FAILURE_REASON,
     DunningNotice,
     customer_facing_decline_reason,
-    normalize_card_update_url,
     plan_dunning,
 )
 from app.services.email import send_dunning_notice, send_gift_card_code_email
@@ -208,7 +207,6 @@ async def charge_subscription(
             locked,
             expected_billing_at=expected_billing_at,
             recipient_email=recipient_email,
-            card_update_url=settings.card_update_url,
             reason=TRANSPORT_FAILURE_REASON,
         )
         raise
@@ -226,7 +224,6 @@ async def charge_subscription(
             locked,
             expected_billing_at=expected_billing_at,
             recipient_email=recipient_email,
-            card_update_url=settings.card_update_url,
             reason=customer_facing_decline_reason(payment.cancellation_reason),
         )
         raise RecurringPaymentDeclined(
@@ -317,7 +314,6 @@ async def _record_dunning(
     *,
     expected_billing_at: datetime,
     recipient_email: str,
-    card_update_url: str,
     reason: str,
 ) -> None:
     """Фиксирует отказ в той же транзакции, что держала строку подписки и карту.
@@ -342,7 +338,6 @@ async def _record_dunning(
         subscription_id=locked.id,
         nominal_usd=locked.nominal_usd,
         reason=reason,
-        card_update_url=normalize_card_update_url(card_update_url),
         attempts=plan.dunning_attempts,
         retry_days=plan.retry_days,
         next_billing_at=None if plan.cancelled else plan.next_billing_at,
