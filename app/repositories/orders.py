@@ -1,7 +1,25 @@
+from datetime import datetime
+
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.enums import OrderStatus
 from app.models.order import Order
+
+
+async def lock_next_expired(session: AsyncSession, as_of: datetime, after_id: int) -> Order | None:
+    return await session.scalar(
+        select(Order)
+        .where(
+            Order.id > after_id,
+            Order.status == OrderStatus.pending_payment,
+            Order.external_payment_id.is_not(None),
+            Order.reserved_until <= as_of,
+        )
+        .order_by(Order.id)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+    )
 
 
 async def get_for_update(session: AsyncSession, order_id: int) -> Order | None:

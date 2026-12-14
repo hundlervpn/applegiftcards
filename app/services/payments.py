@@ -2,7 +2,7 @@ from decimal import Decimal, InvalidOperation
 from uuid import NAMESPACE_URL, uuid5
 
 import httpx
-from pydantic import BaseModel, HttpUrl, ValidationError
+from pydantic import BaseModel, Field, HttpUrl, ValidationError
 
 from app.money import decimal_to_yookassa_rub
 
@@ -26,7 +26,7 @@ def _cancellation_reason(data: dict) -> str | None:
 
 class PaymentSession(BaseModel):
     payment_url: HttpUrl
-    external_payment_id: str
+    external_payment_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
 
 
 class RecurringPayment(BaseModel):
