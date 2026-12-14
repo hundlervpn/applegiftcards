@@ -144,3 +144,23 @@ form,
 section + section {
   margin-top: 1rem;
 }
+
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.5rem 0;
+}
+.choice input {
+  width: auto;
+  accent-color: var(--accent);
+}
+.choice:has(input:disabled) {
+  color: #5d687c;
+}
