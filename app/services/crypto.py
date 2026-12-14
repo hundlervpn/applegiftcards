@@ -1,6 +1,6 @@
 """Симметричное шифрование кодов gift cards (Fernet / AES-128-CBC + HMAC-SHA256).
 
-См. docs/sdd-scrum-18-gift-card-encryption.md
+См. openspec/specs/gift-card-inventory/spec.md
 """
 
 from cryptography.fernet import Fernet, InvalidToken

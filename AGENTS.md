@@ -1,6 +1,6 @@
 # AWE — agent context
 
-Backend магазина Apple Gift Cards (команда SchoolX, осень 2026).
+Backend магазина Apple Gift Cards. Требования к поведению сервиса — в `openspec/specs/`.
 
 ## Stack
 
@@ -18,7 +18,7 @@ Client → api/ (HTTP, thin routes) → services/ (business logic) → repositor
 - `app/dependencies.py` — DI-фабрики (`Depends`, `@lru_cache` для settings)
 - `app/config.py` — `Settings` из `.env`
 - `app/db/session.py` — `create_async_engine`, `async_sessionmaker`, `get_db`
-- Бизнес-API — под `/v1/...` (версионирование с первого дня)
+- Бизнес-API — под `/api/v1/...` (версионирование с первого дня)
 - Роуты тонкие: валидация/статусы HTTP; логика — в сервисах; сервисы без импортов FastAPI
 - Ошибки сервиса → исключения Python; роут переводит в HTTP-статусы
 

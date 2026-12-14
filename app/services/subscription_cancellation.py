@@ -1,6 +1,6 @@
 """Отмена автопродления подписки владельцем.
 
-См. docs/sdd-scrum-39-cancel-subscription.md
+См. openspec/specs/subscriptions/spec.md
 """
 
 import asyncio

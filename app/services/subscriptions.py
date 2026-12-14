@@ -1,6 +1,6 @@
 """Активация подписки после оплаты с сохранённым методом ЮKassa.
 
-См. docs/sdd-scrum-35-save-payment-method.md
+См. openspec/specs/subscriptions/spec.md
 """
 
 from sqlalchemy import text
