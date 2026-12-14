@@ -1,6 +1,7 @@
 import { configureStore, createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import { useDispatch, useSelector } from 'react-redux'
 
+import catalog from './catalog'
 const notice = createSlice({
   name: 'notice',
   initialState: { message: '' },
@@ -12,7 +13,7 @@ const notice = createSlice({
 })
 export const { setNotice } = notice.actions
 export const createStore = () =>
-  configureStore({ reducer: { notice: notice.reducer }, devTools: import.meta.env.DEV })
+  configureStore({ reducer: { notice: notice.reducer, catalog }, devTools: import.meta.env.DEV })
 export type AppStore = ReturnType<typeof createStore>
 export type RootState = ReturnType<AppStore['getState']>
 export type AppDispatch = AppStore['dispatch']
