@@ -1,4 +1,4 @@
-import { it, expect, vi } from 'vitest'
+import { it, expect } from 'vitest'
 import { screen, within, waitFor } from '@testing-library/react'
 import { openApp } from './render'
 import { mockApi, tokens } from './api'
@@ -14,7 +14,6 @@ const sub = {
   next_billing_at: '2026-02-01T10:00:00Z',
 }
 it('confirms and reloads one cancellation without changing other renewals', async () => {
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
   let cancels = 0
   mockApi((c) => {
     if (c.url?.endsWith('/login')) return [200, tokens]
@@ -38,18 +37,19 @@ it('confirms and reloads one cancellation without changing other renewals', asyn
   expect(within(first).getByText(/4242/)).toBeVisible()
   const button = within(first).getByText('Отключить автопродление')
   await user.click(button)
+  const modal = screen.getByRole('dialog', { name: /Отключить подписку №1/ })
+  await user.click(within(modal).getByText('Назад'))
   expect(cancels).toBe(0)
   await user.click(button)
+  await user.click(within(screen.getByRole('dialog')).getByText('Отключить'))
   expect(await screen.findByText(/Автопродление отключено/)).toBeVisible()
   expect(screen.queryByText(/Следующее списание/)).toBeNull()
   expect(screen.getByText(/Платёж просрочен/)).toBeVisible()
   expect(screen.getByText('Данные карты недоступны')).toBeVisible()
   expect(screen.getAllByText('Отключить автопродление')).toHaveLength(1)
-  expect(confirm).toHaveBeenCalledTimes(2)
   expect(cancels).toBe(1)
 })
 it.each([403, 404])('keeps state after failed cancellation %s', async (status) => {
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
   mockApi((c) =>
     c.url?.endsWith('/login')
       ? [200, tokens]
@@ -60,13 +60,13 @@ it.each([403, 404])('keeps state after failed cancellation %s', async (status) =
   await login()
   const { user } = openApp('/me/subscriptions')
   await user.click(await screen.findByText('Отключить автопродление'))
+  await user.click(within(screen.getByRole('dialog')).getByText('Отключить'))
   expect(await screen.findByRole('alert')).toHaveTextContent(
     status === 403 ? /Нет доступа/ : /не найдена/,
   )
   expect(screen.getByText(/Следующее списание/)).toBeVisible()
 })
 it('deactivates only on confirmation and 204', async () => {
-  vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
   let attempts = 0
   mockApi((c) => {
     if (c.url?.endsWith('/login')) return [200, tokens]
@@ -77,11 +77,14 @@ it('deactivates only on confirmation and 204', async () => {
   const { user, router } = openApp('/me')
   const button = await screen.findByText('Деактивировать аккаунт')
   await user.click(button)
+  await user.click(within(screen.getByRole('dialog')).getByText('Назад'))
   expect(attempts).toBe(0)
   await user.click(button)
+  await user.click(within(screen.getByRole('dialog')).getByText('Деактивировать'))
   expect(await screen.findByRole('alert')).toBeVisible()
   expect(sessionStorage.getItem('awe.session')).not.toBeNull()
   await user.click(button)
+  await user.click(within(screen.getByRole('dialog')).getByText('Деактивировать'))
   await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   expect(screen.getByText(/Аккаунт деактивирован/)).toBeVisible()
   expect(sessionStorage.length).toBe(0)

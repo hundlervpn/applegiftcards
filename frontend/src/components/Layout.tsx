@@ -11,15 +11,20 @@ import {
 } from 'react-router-dom'
 import { routes } from '@/config/routes'
 import { selectNotice, setNotice, useAppDispatch, useAppSelector } from '@/store'
+import { brand } from '@/config/site'
 import Header from './Header'
 
 export function Layout() {
+  const { pathname } = useLocation()
   const message = useAppSelector(selectNotice)
   const dispatch = useAppDispatch()
   return (
     <>
-      <Header />
-      <main>
+      <a className="skip" href="#content">
+        К содержанию
+      </a>
+      <Header key={pathname} />
+      <main id="content" className="container" tabIndex={-1}>
         {message && (
           <div className="notice" role="status">
             {message}
@@ -30,6 +35,10 @@ export function Layout() {
           <Outlet />
         </Suspense>
       </main>
+      <footer className="container">
+        <span>{brand}</span>
+        <Link to={routes.help}>Связаться с поддержкой</Link>
+      </footer>
     </>
   )
 }
@@ -42,7 +51,7 @@ export function AccountLayout() {
     )
   return (
     <>
-      <nav aria-label="Личный кабинет">
+      <nav className="tabs" aria-label="Личный кабинет">
         <NavLink to={routes.orders}>Заказы</NavLink>
         <NavLink to={routes.subscriptions}>Подписки</NavLink>
         <NavLink to={routes.support}>Поддержка</NavLink>

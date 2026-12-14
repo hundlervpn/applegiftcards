@@ -72,17 +72,25 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           Электронная почта
           <input
             type="email"
+            aria-invalid={!!errors.email}
+            aria-describedby={errors.email ? 'error-email' : undefined}
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             readOnly={pending || busy}
           />
         </label>
-        {errors.email && <p role="alert">{errors.email}</p>}
+        {errors.email && (
+          <p role="alert" id="error-email">
+            {errors.email}
+          </p>
+        )}
         <label>
           Пароль
           <input
             type="password"
+            aria-invalid={!!errors.password}
+            aria-describedby={errors.password ? 'error-password' : undefined}
             autoComplete={register ? 'new-password' : 'current-password'}
             maxLength={128}
             value={password}
@@ -90,20 +98,30 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        {errors.password && <p role="alert">{errors.password}</p>}
+        {errors.password && (
+          <p role="alert" id="error-password">
+            {errors.password}
+          </p>
+        )}
         {pending && (
           <>
             <label>
               Код из письма
               <input
                 inputMode="numeric"
+                aria-invalid={!!errors.verification_code}
+                aria-describedby={errors.verification_code ? 'error-verification_code' : undefined}
                 autoComplete="one-time-code"
                 value={code}
                 maxLength={8}
                 onChange={(e) => setCode(e.target.value)}
               />
             </label>
-            {errors.verification_code && <p role="alert">{errors.verification_code}</p>}
+            {errors.verification_code && (
+              <p role="alert" id="error-verification_code">
+                {errors.verification_code}
+              </p>
+            )}
             <button
               type="button"
               className="secondary"

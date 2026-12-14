@@ -4,6 +4,7 @@ import { Layout, AccountLayout, ErrorPage } from '@/components/Layout'
 import { routes } from '@/config/routes'
 
 const Catalog = lazy(() => import('@/pages/Catalog'))
+const Guide = lazy(() => import('@/pages/Guide'))
 const Login = lazy(() => import('@/pages/Login'))
 const Register = lazy(() => import('@/pages/Register'))
 const Orders = lazy(() => import('@/pages/Orders'))
@@ -22,6 +23,8 @@ export const appRoutes: RouteObject[] = [
         errorElement: <ErrorPage />,
         children: [
           { path: routes.catalog, element: <Catalog /> },
+          { path: routes.activate, element: <Guide /> },
+          { path: routes.help, element: <Guide support /> },
           { path: routes.login, element: <Login /> },
           { path: routes.register, element: <Register /> },
           { path: routes.checkout, element: <Checkout /> },

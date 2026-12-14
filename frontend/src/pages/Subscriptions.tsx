@@ -1,3 +1,4 @@
+import Confirm from '@/components/Confirm'
 import { useState } from 'react'
 import { listSubscriptions, cancelSubscription, type Subscription } from '@/api/subscriptions'
 import { ApiError, errorMessage } from '@/api/client'
@@ -15,13 +16,7 @@ export default function Subscriptions() {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   async function cancel(id: number) {
-    if (
-      busy ||
-      !window.confirm(
-        'Отключить автопродление подписки №' + id + '? Новых списаний по ней не будет.',
-      )
-    )
-      return
+    if (busy) return
     setBusy(true)
     setProblem('')
     try {
@@ -69,9 +64,14 @@ export default function Subscriptions() {
                     {item.status === 'past_due' ? 'Повторная попытка' : 'Следующее списание'}{' '}
                     {dateTime(item.next_billing_at)}
                   </p>
-                  <button disabled={busy} onClick={() => cancel(item.id)}>
-                    Отключить автопродление
-                  </button>
+                  <Confirm
+                    action="Отключить автопродление"
+                    title={'Отключить подписку №' + item.id + '?'}
+                    description="Новых списаний по этой подписке не будет. Купленные коды останутся в заказах."
+                    confirmLabel="Отключить"
+                    busy={busy}
+                    onConfirm={() => cancel(item.id)}
+                  />
                 </>
               )}
             </article>

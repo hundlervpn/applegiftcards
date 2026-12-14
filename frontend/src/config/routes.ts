@@ -1,5 +1,7 @@
 export const routes = {
   catalog: '/',
+  activate: '/activate',
+  help: '/help',
   login: '/login',
   register: '/register',
   orders: '/me/orders',
