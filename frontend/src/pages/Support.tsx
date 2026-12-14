@@ -14,44 +14,46 @@ export default function Support() {
   return (
     <>
       <h1>Поддержка</h1>
-      <section>
-        <h2>Новое обращение</h2>
-        <p>Не указывайте пароли и коды активации. Если вопрос о покупке, выберите заказ.</p>
-        <TicketForm onSuccess={() => refresh(0)} />
-      </section>
-      <section>
-        <h2>Мои обращения</h2>
-        {!data ? (
-          <Loading error={error} retry={refresh} />
-        ) : (
-          <>
-            {!data.tickets.length && <p>Обращений пока нет.</p>}
-            {data.tickets.map((ticket) => (
-              <article key={ticket.id}>
-                <h3>
-                  №{ticket.id} · {ticket.subject}
-                </h3>
-                <p>
-                  {statusNames[ticket.status]} · {dateTime(ticket.created_at)}
-                  {ticket.order_id ? ' · Заказ №' + ticket.order_id : ''}
-                </p>
-                <p style={{ whiteSpace: 'pre-wrap' }}>{ticket.message}</p>
-              </article>
-            ))}
-            <Pagination
-              label="Страницы обращений"
-              offset={offset}
-              total={data.total}
-              change={refresh}
-            />
-            <div className="actions">
-              <button type="button" className="secondary" onClick={() => refresh()}>
-                Обновить обращения
-              </button>
-            </div>
-          </>
-        )}
-      </section>
+      <div className="support-columns">
+        <section>
+          <h2>Новое обращение</h2>
+          <p>Не указывайте пароли и коды активации. Если вопрос о покупке, выберите заказ.</p>
+          <TicketForm onSuccess={() => refresh(0)} />
+        </section>
+        <section>
+          <h2>Мои обращения</h2>
+          {!data ? (
+            <Loading error={error} retry={refresh} />
+          ) : (
+            <>
+              {!data.tickets.length && <p>Обращений пока нет.</p>}
+              {data.tickets.map((ticket) => (
+                <article key={ticket.id}>
+                  <h3>
+                    №{ticket.id} · {ticket.subject}
+                  </h3>
+                  <p>
+                    {statusNames[ticket.status]} · {dateTime(ticket.created_at)}
+                    {ticket.order_id ? ' · Заказ №' + ticket.order_id : ''}
+                  </p>
+                  <p style={{ whiteSpace: 'pre-wrap' }}>{ticket.message}</p>
+                </article>
+              ))}
+              <Pagination
+                label="Страницы обращений"
+                offset={offset}
+                total={data.total}
+                change={refresh}
+              />
+              <div className="actions">
+                <button type="button" className="secondary" onClick={() => refresh()}>
+                  Обновить обращения
+                </button>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
     </>
   )
 }

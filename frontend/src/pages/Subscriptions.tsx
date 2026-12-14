@@ -1,3 +1,6 @@
+import Empty from '@/components/Empty'
+import { Link } from 'react-router-dom'
+import { routes } from '@/config/routes'
 import Confirm from '@/components/Confirm'
 import { useState } from 'react'
 import { listSubscriptions, cancelSubscription, type Subscription } from '@/api/subscriptions'
@@ -43,9 +46,9 @@ export default function Subscriptions() {
         <Loading error={error} retry={refresh} />
       ) : (
         <>
-          {!data.length && <p>Подписок пока нет.</p>}
+          {!data.length && <Empty subscription />}
           {data.map((item) => (
-            <article key={item.id}>
+            <article className="record" key={item.id} data-state={item.status}>
               <h2>
                 Подписка №{item.id} · {names[item.status]}
               </h2>
@@ -64,10 +67,15 @@ export default function Subscriptions() {
                     {item.status === 'past_due' ? 'Повторная попытка' : 'Следующее списание'}{' '}
                     {dateTime(item.next_billing_at)}
                   </p>
+                  {item.status === 'past_due' && (
+                    <p>
+                      <Link to={routes.help}>Помощь со списанием</Link>
+                    </p>
+                  )}
                   <Confirm
                     action="Отключить автопродление"
                     title={'Отключить подписку №' + item.id + '?'}
-                    description="Новых списаний по этой подписке не будет. Купленные коды останутся в заказах."
+                    description="Начатое списание может завершиться. Новых продлений не будет. Купленные коды останутся в заказах."
                     confirmLabel="Отключить"
                     busy={busy}
                     onConfirm={() => cancel(item.id)}

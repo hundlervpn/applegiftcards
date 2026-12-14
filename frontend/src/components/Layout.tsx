@@ -51,15 +51,23 @@ export function AccountLayout() {
     )
   return (
     <>
-      <nav className="tabs" aria-label="Личный кабинет">
-        <NavLink to={routes.orders}>Заказы</NavLink>
-        <NavLink to={routes.subscriptions}>Подписки</NavLink>
-        <NavLink to={routes.support}>Поддержка</NavLink>
-        <NavLink to={routes.profile} end>
-          Профиль
-        </NavLink>
-      </nav>
-      <Outlet key={email} />
+      <div className="account">
+        <div className="account-nav">
+          <h2>Личный кабинет</h2>
+          <p>{email}</p>
+          <nav className="tabs" aria-label="Личный кабинет">
+            <NavLink to={routes.orders}>Заказы</NavLink>
+            <NavLink to={routes.subscriptions}>Подписки</NavLink>
+            <NavLink to={routes.support}>Поддержка</NavLink>
+            <NavLink to={routes.profile} end>
+              Профиль
+            </NavLink>
+          </nav>
+        </div>
+        <div className="account-data">
+          <Outlet key={email} />
+        </div>
+      </div>
     </>
   )
 }

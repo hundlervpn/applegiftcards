@@ -15,14 +15,18 @@ it('guards selection and refreshes the available stock', async () => {
     ],
   ])
   const { user } = openApp()
-  const choice = await screen.findByRole('radio', { name: /999.*В наличии 3/ })
-  expect(screen.getByRole('radio', { name: /Нет в наличии/ })).toBeDisabled()
-  await user.click(choice)
-  expect(screen.getByText('Оформить заказ')).toHaveAttribute('href', '/checkout?nominal=10')
+  const choice = await screen.findByRole('combobox', { name: 'Номинал карты' })
+  expect(screen.getByRole('option', { name: /999.*Осталось 3/ })).toBeEnabled()
+  expect(screen.getByRole('option', { name: /Нет в наличии/ })).toBeDisabled()
+  await user.selectOptions(choice, '10')
+  expect(screen.getByRole('link', { name: /Проверить заказ/ })).toHaveAttribute(
+    'href',
+    '/checkout?nominal=10',
+  )
   stock = 0
   await user.click(screen.getByText('Обновить остатки'))
   expect(await screen.findByText(/Выбранная карта закончилась/)).toBeVisible()
-  expect(screen.queryByText('Оформить заказ')).toBeNull()
+  expect(screen.queryByRole('link', { name: /Проверить заказ/ })).toBeNull()
   expect(screen.getByText('Все карты распроданы.')).toBeVisible()
 })
 it('refuses unavailable IDs and keeps a valid choice on reload', async () => {
@@ -30,7 +34,7 @@ it('refuses unavailable IDs and keeps a valid choice on reload', async () => {
   const store = createStore()
   await store.dispatch(loadCatalog())
   store.dispatch(selectCard(20))
-  expect(store.getState().catalog.selected).toBeNull()
+  expect(store.getState().catalog.selected).toBe(10)
   store.dispatch(selectCard(10))
   await store.dispatch(loadCatalog())
   expect(store.getState().catalog.selected).toBe(10)
@@ -41,4 +45,24 @@ it('retries an error and shows an empty catalog', async () => {
   const { user } = openApp()
   await user.click(await screen.findByText('Повторить'))
   expect(await screen.findByText('Каталог пока пуст.')).toBeVisible()
+})
+
+it('preserves the nominal and delivery mode through the login link', async () => {
+  mockApi(() => [200, [card, { ...card, nominal_usd: 15 }]])
+  const { user, router } = openApp()
+  await user.selectOptions(await screen.findByRole('combobox'), '15')
+  await user.click(screen.getByRole('button', { name: 'Автодоставка' }))
+  await user.click(screen.getByRole('link', { name: /Автодоставка/ }))
+  await user.click(await screen.findByText('Войти в аккаунт'))
+  expect(router.state.location.state.from).toBe('/checkout?nominal=15&mode=subscription')
+})
+it('rechecks the nominal on arrival and rejects a sold out item', async () => {
+  mockApi(() => [200, [{ ...card, available_count: 0 }]])
+  openApp('/checkout?nominal=10')
+  expect(await screen.findByRole('alert')).toHaveTextContent('недоступен')
+})
+it('does not trust payment flags from a link', async () => {
+  openApp('/payment?status=succeeded')
+  expect(await screen.findByText(/нет подтверждения оплаты/)).toBeVisible()
+  expect(screen.queryByText(/заказ оплачен/i)).toBeNull()
 })

@@ -44,6 +44,12 @@ const catalog = createSlice({
         state.items = action.payload
         state.request = undefined
         state.ready = true
+        if (state.selected === null && !state.changed) {
+          const preferred =
+            state.items.find((p) => p.nominal_usd === 10 && available(p)) ??
+            state.items.find(available)
+          state.selected = preferred?.nominal_usd ?? null
+        }
         if (
           state.selected !== null &&
           !state.items.some((p) => p.nominal_usd === state.selected && available(p))
