@@ -1,5 +1,14 @@
 import { Suspense } from 'react'
-import { Link, NavLink, Outlet, useRouteError, isRouteErrorResponse } from 'react-router-dom'
+import { useEmail } from '@/api/auth'
+import {
+  Navigate,
+  useLocation,
+  Link,
+  NavLink,
+  Outlet,
+  useRouteError,
+  isRouteErrorResponse,
+} from 'react-router-dom'
 import { routes } from '@/config/routes'
 import { selectNotice, setNotice, useAppDispatch, useAppSelector } from '@/store'
 import Header from './Header'
@@ -25,6 +34,12 @@ export function Layout() {
   )
 }
 export function AccountLayout() {
+  const location = useLocation()
+  const email = useEmail()
+  if (!email)
+    return (
+      <Navigate replace to={routes.login} state={{ from: location.pathname + location.search }} />
+    )
   return (
     <>
       <nav aria-label="Личный кабинет">
@@ -35,7 +50,7 @@ export function AccountLayout() {
           Профиль
         </NavLink>
       </nav>
-      <Outlet />
+      <Outlet key={email} />
     </>
   )
 }

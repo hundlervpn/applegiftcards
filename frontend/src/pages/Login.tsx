@@ -1,3 +1,4 @@
+import AuthForm from '@/components/AuthForm'
 export default function Login() {
-  return <h1>Вход</h1>
+  return <AuthForm mode="login" />
 }

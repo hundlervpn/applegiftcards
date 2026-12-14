@@ -1,3 +1,4 @@
+import AuthForm from '@/components/AuthForm'
 export default function Register() {
-  return <h1>Регистрация</h1>
+  return <AuthForm mode="register" />
 }
