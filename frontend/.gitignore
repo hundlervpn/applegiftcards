@@ -5,3 +5,6 @@ coverage/
 !.env.example
 *.log
 *.tsbuildinfo
+
+test-results/
+playwright-report/
