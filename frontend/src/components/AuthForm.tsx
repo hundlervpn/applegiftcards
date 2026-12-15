@@ -14,6 +14,7 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const [code, setCode] = useState('')
   const [pending, setPending] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [resent, setResent] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const request = useRef<AbortController | null>(null)
   useEffect(() => () => request.current?.abort(), [])
@@ -25,6 +26,7 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   async function submit(event: FormEvent, resend = false) {
     event.preventDefault()
     if (request.current) return
+    setResent(false)
     const fields: Record<string, string> = {}
     if (!validEmail(email.trim())) fields.email = 'Укажите почту в формате name@example.com.'
     if (!password || (register && !validPassword(password)))
@@ -47,12 +49,13 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
       if (result === 'pending') {
         setCode('')
         setPending(true)
-        if (resend) setErrors({ form: 'Отправили новый код.' })
+        if (resend) setResent(true)
       }
     } catch (error) {
       if (controller.signal.aborted) return
       const status = error instanceof ApiError ? error.status : undefined
-      if (status === 400) setErrors({ verification_code: 'Неверный или просроченный код.' })
+      if (status === 400 && pending)
+        setErrors({ verification_code: 'Неверный или просроченный код.' })
       else if (status === 409)
         setErrors({ email: 'Эта почта уже зарегистрирована. Войдите в аккаунт.' })
       else if (status === 401) setErrors({ form: 'Неверная почта или пароль.' })
@@ -65,43 +68,55 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     }
   }
   return (
-    <>
-      <h1>{register ? 'Регистрация' : 'Вход'}</h1>
+    <section className="auth">
+      <h1>{pending ? 'Подтвердите почту' : register ? 'Регистрация' : 'Вход'}</h1>
+      <p>
+        {pending
+          ? 'Введите восемь цифр из письма на ' + email + '. Код действует 10 минут.'
+          : register
+            ? 'Укажите почту, на которую получали карты. Так вы увидите прошлые покупки.'
+            : 'Войдите, чтобы посмотреть коды, заказы и подписки.'}
+      </p>
       <form onSubmit={submit} noValidate>
-        <label>
-          Электронная почта
-          <input
-            type="email"
-            aria-invalid={!!errors.email}
-            aria-describedby={errors.email ? 'error-email' : undefined}
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            readOnly={pending || busy}
-          />
-        </label>
-        {errors.email && (
-          <p role="alert" id="error-email">
-            {errors.email}
-          </p>
-        )}
-        <label>
-          Пароль
-          <input
-            type="password"
-            aria-invalid={!!errors.password}
-            aria-describedby={errors.password ? 'error-password' : undefined}
-            autoComplete={register ? 'new-password' : 'current-password'}
-            maxLength={128}
-            value={password}
-            readOnly={busy || pending}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
-        {errors.password && (
-          <p role="alert" id="error-password">
-            {errors.password}
-          </p>
+        {!pending && (
+          <>
+            <label>
+              Электронная почта
+              <input
+                type="email"
+                aria-invalid={!!errors.email}
+                aria-describedby={errors.email ? 'error-email' : undefined}
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                readOnly={pending || busy}
+              />
+            </label>
+            {errors.email && (
+              <p role="alert" id="error-email">
+                {errors.email}
+              </p>
+            )}
+            <label>
+              Пароль
+              <input
+                type="password"
+                aria-invalid={!!errors.password}
+                aria-describedby={errors.password ? 'error-password' : undefined}
+                autoComplete={register ? 'new-password' : 'current-password'}
+                maxLength={128}
+                value={password}
+                readOnly={busy || pending}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </label>
+            {errors.password && (
+              <p role="alert" id="error-password">
+                {errors.password}
+              </p>
+            )}
+            {register && !errors.password && <small>От 8 символов, включая букву и цифру.</small>}
+          </>
         )}
         {pending && (
           <>
@@ -135,6 +150,7 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
               className="secondary"
               disabled={busy}
               onClick={() => {
+                setResent(false)
                 setPending(false)
                 setErrors({})
                 setCode('')
@@ -144,14 +160,24 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
             </button>
           </>
         )}
+        {pending && (errors.email || errors.password) && (
+          <p role="alert">{errors.email || errors.password}</p>
+        )}
         {errors.form && <p role="alert">{errors.form}</p>}
+        {pending && resent && <p role="status">Отправили новый код.</p>}
         <button disabled={busy}>
-          {pending ? 'Подтвердить' : register ? 'Зарегистрироваться' : 'Войти'}
+          {busy
+            ? 'Отправляем…'
+            : pending
+              ? 'Подтвердить'
+              : register
+                ? 'Зарегистрироваться'
+                : 'Войти'}
         </button>
-        <Link to={register ? routes.login : routes.register} state={state}>
+        <Link className="under" to={register ? routes.login : routes.register} state={state}>
           {register ? 'Уже есть аккаунт' : 'Создать аккаунт'}
         </Link>
       </form>
-    </>
+    </section>
   )
 }

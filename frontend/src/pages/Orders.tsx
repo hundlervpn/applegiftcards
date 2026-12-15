@@ -1,3 +1,4 @@
+import Empty from '@/components/Empty'
 import { useState } from 'react'
 import { listOrders, type Order } from '@/api/orders'
 import { useResource } from '@/hooks/useResource'
@@ -23,7 +24,7 @@ function Activation({ card }: { card: Order['cards'][number] }) {
     }
   }
   return (
-    <div className="actions">
+    <div className="actions activation">
       <strong>${card.nominal_usd}</strong>
       <code>{card.code}</code>
       <button type="button" className="secondary" onClick={copy}>
@@ -36,7 +37,7 @@ function Activation({ card }: { card: Order['cards'][number] }) {
 function OrderItem({ order }: { order: Order }) {
   const canShow = order.status === 'paid' || order.status === 'delivered'
   return (
-    <article>
+    <article className="record" data-state={order.status}>
       <h2>
         Заказ №{order.id} · {statusNames[order.status]}
       </h2>
@@ -62,7 +63,7 @@ export default function Orders() {
         <Loading error={error} retry={refresh} />
       ) : (
         <>
-          {!data.orders.length && <p>Заказов пока нет.</p>}
+          {!data.orders.length && <Empty />}
           {data.orders.map((order) => (
             <OrderItem key={order.id} order={order} />
           ))}

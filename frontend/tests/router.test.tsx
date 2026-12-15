@@ -13,7 +13,7 @@ it('navigates from an unknown URL to the catalog and login', async () => {
   const { user, router } = openApp('/missing')
   expect(await screen.findByRole('heading', { name: /404/ })).toBeVisible()
   await user.click(screen.getByText('Вернуться в каталог'))
-  expect(await screen.findByRole('heading', { name: /Подарочные карты Apple/ })).toBeVisible()
+  expect(await screen.findByRole('heading', { name: /Apple Gift Card/ })).toBeVisible()
   await user.click(screen.getByRole('link', { name: 'Войти' }))
   expect(await screen.findByRole('heading', { name: 'Вход' })).toBeVisible()
   expect(router.state.location.pathname).toBe('/login')
