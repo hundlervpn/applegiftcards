@@ -1,3 +1,4 @@
+import Confirm from '@/components/Confirm'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { deactivate, useEmail } from '@/api/auth'
@@ -12,13 +13,7 @@ export default function Profile() {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   async function remove() {
-    if (
-      busy ||
-      !window.confirm(
-        'Деактивировать аккаунт и отменить все подписки? Войти снова и получить коды в кабинете будет нельзя.',
-      )
-    )
-      return
+    if (busy) return
     setBusy(true)
     setError('')
     try {
@@ -41,9 +36,14 @@ export default function Profile() {
           сохранятся в базе. Заранее сохраните нужные коды.
         </p>
         {error && <p role="alert">{error}</p>}
-        <button type="button" disabled={busy} onClick={remove}>
-          Деактивировать аккаунт
-        </button>
+        <Confirm
+          action="Деактивировать аккаунт"
+          title="Отключить аккаунт?"
+          description="Все подписки будут отменены. Вы потеряете доступ к заказам и кодам. Это действие нельзя отменить."
+          confirmLabel="Деактивировать"
+          busy={busy}
+          onConfirm={remove}
+        />
       </section>
     </>
   )

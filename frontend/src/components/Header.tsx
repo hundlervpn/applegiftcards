@@ -1,37 +1,70 @@
+import { useRef, useState } from 'react'
+import { Menu, X, LogOut, UserRound } from 'lucide-react'
 import { logout, useEmail } from '@/api/auth'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { brand } from '@/config/site'
 import { routes } from '@/config/routes'
 
 export default function Header() {
   const email = useEmail()
   const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const toggle = useRef<HTMLButtonElement>(null)
   return (
-    <header>
-      <NavLink to={routes.catalog}>
-        <strong>{brand}</strong>
-      </NavLink>
-      <nav aria-label="Основное меню">
-        <NavLink to={routes.catalog}>Каталог</NavLink>
-        {email ? (
-          <>
-            <NavLink to={routes.orders}>Личный кабинет</NavLink>
+    <header
+      onKeyDown={(e) => {
+        if (open && e.key === 'Escape') {
+          setOpen(false)
+          toggle.current?.focus()
+        }
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false)
+      }}
+    >
+      <div className="container topbar">
+        <Link className="wordmark" to={routes.catalog}>
+          <img src="/gift.svg" width="37" height="35" alt="" />
+          {brand}
+        </Link>
+        <button
+          type="button"
+          ref={toggle}
+          className="icon mobile-toggle"
+          aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
+          aria-expanded={open}
+          aria-controls="primary"
+          onClick={() => setOpen(!open)}
+        >
+          {open ? <X /> : <Menu />}
+        </button>
+        <nav
+          id="primary"
+          className={open ? 'expanded' : ''}
+          aria-label="Основное меню"
+          onClick={() => setOpen(false)}
+        >
+          <NavLink to={routes.catalog}>Каталог</NavLink>
+          <NavLink to={routes.activate}>Как активировать</NavLink>
+          <NavLink to={routes.help}>Помощь</NavLink>
+          {email && (
             <button
+              className="plain"
               onClick={() => {
                 logout()
                 navigate(routes.catalog, { replace: true })
               }}
             >
+              <LogOut size={18} />
               Выйти
             </button>
-          </>
-        ) : (
-          <>
-            <NavLink to={routes.login}>Войти</NavLink>
-            <NavLink to={routes.register}>Регистрация</NavLink>
-          </>
-        )}
-      </nav>
+          )}
+        </nav>
+        <Link className="button secondary enter" to={email ? routes.orders : routes.login}>
+          {email && <UserRound size={18} />}
+          {email ? 'Кабинет' : 'Войти'}
+        </Link>
+      </div>
     </header>
   )
 }
