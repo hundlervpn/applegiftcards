@@ -19,6 +19,7 @@ from app.api.v1.support import router as support_router
 from app.config import get_settings
 from app.db.session import dispose_engine
 from app.rate_limit import RateLimitMiddleware, limiter, rate_limit_exceeded_handler
+from app.services.payment_reconciliation import run_payment_scheduler
 from app.services.scheduler import run_billing_scheduler
 
 logger = logging.getLogger(__name__)
@@ -27,16 +28,19 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     scheduler = asyncio.create_task(run_billing_scheduler(), name="billing-scheduler")
+    payments = asyncio.create_task(run_payment_scheduler(), name="payment-reconciliation")
     try:
         yield
     finally:
-        scheduler.cancel()
-        try:
-            await scheduler
-        except asyncio.CancelledError:
-            pass
-        except Exception:
-            logger.exception("Billing scheduler stopped with an error")
+        for task in (scheduler, payments):
+            task.cancel()
+        for task in (scheduler, payments):
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                logger.exception("Scheduler %s stopped with an error", task.get_name())
         await dispose_engine()
 
 

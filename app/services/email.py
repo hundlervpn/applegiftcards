@@ -1,6 +1,7 @@
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from decimal import Decimal
 from email.message import EmailMessage
 from functools import lru_cache
 from pathlib import Path
@@ -263,6 +264,29 @@ def build_subscription_cancelled_email(
     message.set_content(plain)
     message.add_alternative(html, subtype="html")
     return message
+
+
+async def send_renewal_email(
+    *,
+    recipient: str,
+    subscription_id: int,
+    nominal_usd: int,
+    billing_at: datetime,
+    amount_rub: Decimal,
+) -> None:
+    settings = get_settings()
+    moment = billing_at.astimezone(timezone.utc).strftime("%d.%m.%Y в %H:%M UTC")
+    message = EmailMessage()
+    message["From"] = settings.smtp_from_email
+    message["To"] = recipient
+    message["Subject"] = f"Продление подписки №{subscription_id} на Apple Gift Card"
+    message.set_content(
+        f"{moment} спишем {amount_rub:.2f} ₽ за продление подписки №{subscription_id} "
+        f"на Apple Gift Card ${nominal_usd}.\n\n"
+        "Сумма уже зафиксирована. Чтобы отключить автопродление, откройте раздел "
+        "«Подписки» в личном кабинете до списания."
+    )
+    await _deliver(message, failure_log="Failed to send renewal notice")
 
 
 async def send_subscription_cancelled_email(notice: SubscriptionCancelledNotice) -> None:

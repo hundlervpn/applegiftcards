@@ -23,6 +23,14 @@ PRICE = Decimal("1500.00")
 SECRET_METHOD = "pm_secret_should_not_be_logged"
 
 
+@pytest.fixture(autouse=True)
+def disable_external_mail(monkeypatch):
+    async def skip_mail(**kwargs):
+        return None
+
+    monkeypatch.setattr("app.services.renewal_notices.send_renewal_email", skip_mail)
+
+
 def _maker(engine):
     return async_sessionmaker(engine, expire_on_commit=False)
 

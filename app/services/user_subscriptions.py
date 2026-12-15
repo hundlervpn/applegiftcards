@@ -36,7 +36,7 @@ async def list_user_subscriptions(
             status=subscription.status,
             card_mask=masks[subscription.payment_method_id],
             next_billing_at=subscription.next_billing_at,
-            price_rub=price_rub,
+            price_rub=subscription.renewal_price_rub or price_rub,
             created_at=subscription.created_at,
         )
         for subscription, price_rub in rows
