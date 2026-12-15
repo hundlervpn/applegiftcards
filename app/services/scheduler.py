@@ -15,6 +15,7 @@ from app.db.session import get_session_maker
 from app.models.subscription import Subscription
 from app.repositories.subscriptions import SubscriptionRepository
 from app.services.recurring_payments import RecurringChargeError, charge_subscription
+from app.services.renewal_notices import send_renewal_notices
 
 logger = logging.getLogger(__name__)
 
@@ -128,11 +129,12 @@ async def run_billing_tick(
                 exclude_ids=seen,
             )
             if subscription is None or subscription.id is None:
-                return
+                break
             seen.add(subscription.id)
             await _finish_charge(session, subscription, charge)
         finally:
             await _protect(_close_session(session))
+    await send_renewal_notices(session_maker, clock())
 
 
 async def run_billing_scheduler(
