@@ -31,8 +31,6 @@ _DECLINE_REASONS = {
     "call_issuer": "Банк отклонил платёж и просит связаться с ним.",
 }
 
-_DEFAULT_CARD_UPDATE_URL = "http://localhost:8000/account/payment-method"
-
 
 @dataclass(frozen=True)
 class DunningPlan:
@@ -53,7 +51,6 @@ class DunningNotice:
     subscription_id: int
     nominal_usd: int
     reason: str
-    card_update_url: str
     attempts: int
     retry_days: int | None
     next_billing_at: datetime | None
@@ -64,18 +61,6 @@ def customer_facing_decline_reason(code: str | None) -> str:
     if code is None:
         return GENERIC_DECLINE_REASON
     return _DECLINE_REASONS.get(code, GENERIC_DECLINE_REASON)
-
-
-def normalize_card_update_url(url: str | None) -> str:
-    """Оставляет только http(s)-ссылку без перевода строки, иначе дефолт."""
-    if url is None:
-        return _DEFAULT_CARD_UPDATE_URL
-    cleaned = url.strip()
-    if not cleaned.startswith(("https://", "http://")):
-        return _DEFAULT_CARD_UPDATE_URL
-    if any(character in cleaned for character in ("\n", "\r", " ", "\t")):
-        return _DEFAULT_CARD_UPDATE_URL
-    return cleaned
 
 
 def retry_interval_phrase(days: int) -> str:

@@ -9,11 +9,28 @@ from app.api.openapi import (
 )
 from app.db.session import get_db
 from app.dependencies import CurrentUser
-from app.schemas.me import OrderHistoryResponse
+from app.schemas.me import OrderHistoryResponse, ProfileResponse
 from app.services.order_history import OrderHistoryUnavailable, list_user_orders
 from app.services.user_profile import deactivate_user
 
 router = APIRouter(prefix="/me", tags=["me"])
+
+
+@router.get(
+    "",
+    response_model=ProfileResponse,
+    summary="Получить адрес электронной почты владельца аккаунта",
+    description="Возвращает только email текущего пользователя для заполнения заказа после входа или обновления токена.",
+    responses={
+        200: {
+            "description": "Адрес из профиля владельца токена.",
+            "content": {"application/json": {"example": {"email": "buyer@example.com"}}},
+        },
+        401: UNAUTHORIZED_RESPONSE,
+    },
+)
+async def get_my_profile(user: CurrentUser) -> ProfileResponse:
+    return ProfileResponse(email=user.email)
 
 
 @router.delete(

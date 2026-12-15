@@ -17,7 +17,10 @@ class SubscriptionItem(BaseModel):
         examples=["**** 4242"],
     )
     next_billing_at: datetime = Field(description="Дата следующего автосписания с часовым поясом")
-    price_rub: Rub = Field(description="Текущая цена номинала в рублях", examples=["1500.00"])
+    price_rub: Rub = Field(
+        description="Сумма продления в рублях. До фиксации используется текущая цена номинала.",
+        examples=["1500.00"],
+    )
     created_at: datetime = Field(description="Дата создания подписки с часовым поясом")
 
 

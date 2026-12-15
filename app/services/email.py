@@ -1,9 +1,11 @@
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from decimal import Decimal
 from email.message import EmailMessage
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import quote
 
 import aiosmtplib
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -127,10 +129,11 @@ def build_dunning_email(notice: DunningNotice, from_email: str) -> EmailMessage:
         raise ValueError("unknown dunning notice")
     if not notice.recipient_email or not notice.reason or not from_email:
         raise ValueError("recipient, reason and sender are required")
-    if notice.kind == "retry" and (
-        notice.next_billing_at is None or notice.retry_days is None or not notice.card_update_url
-    ):
-        raise ValueError("retry notice requires the next attempt and a card update url")
+    settings = get_settings()
+    telegram = settings.support_telegram.removeprefix("@")
+    telegram_url = f"https://t.me/{telegram}"
+    support_email = settings.support_email
+    email_url = "mailto:" + quote(support_email, safe="@+")
 
     if notice.kind == "cancelled":
         subject = f"Автодоставка по подписке №{notice.subscription_id} аннулирована"
@@ -153,13 +156,10 @@ def build_dunning_email(notice: DunningNotice, from_email: str) -> EmailMessage:
         billing_at = notice.next_billing_at
         retry_days = notice.retry_days
         if billing_at is None or retry_days is None:
-            raise ValueError("retry notice requires the next attempt and a card update url")
+            raise ValueError("retry notice requires the next attempt date and interval")
         subject = f"Не удалось списать оплату подписки №{notice.subscription_id}"
         heading = "Не удалось списать оплату"
-        intro = (
-            "Банк не подтвердил автосписание. Мы повторим попытку позже. "
-            "Чтобы не ждать, обновите карту по ссылке ниже."
-        )
+        intro = "Банк не подтвердил автосписание. Мы повторим попытку позже."
         preheader = "Не удалось списать оплату автодоставки"
         next_attempt = billing_at.astimezone(timezone.utc).strftime("%d.%m.%Y %H:%M UTC")
         retry_phrase = retry_interval_phrase(retry_days)
@@ -169,7 +169,9 @@ def build_dunning_email(notice: DunningNotice, from_email: str) -> EmailMessage:
             f"Причина: {notice.reason}\n"
             f"Следующая попытка: {next_attempt} (через {retry_phrase}).\n"
             f"Попытка {notice.attempts} из {MAX_DUNNING_ATTEMPTS}.\n\n"
-            f"Обновить карту: {notice.card_update_url}"
+            "Если нужна помощь, напишите в поддержку и укажите номер подписки.\n"
+            f"Telegram @{telegram} ({telegram_url})\n"
+            f"Электронная почта {support_email}"
         )
 
     html = (
@@ -188,7 +190,10 @@ def build_dunning_email(notice: DunningNotice, from_email: str) -> EmailMessage:
             max_attempts=MAX_DUNNING_ATTEMPTS,
             next_attempt=next_attempt,
             retry_phrase=retry_phrase,
-            card_update_url=notice.card_update_url,
+            telegram=telegram,
+            telegram_url=telegram_url,
+            support_email=support_email,
+            email_url=email_url,
             recipient_email=notice.recipient_email,
         )
     )
@@ -259,6 +264,29 @@ def build_subscription_cancelled_email(
     message.set_content(plain)
     message.add_alternative(html, subtype="html")
     return message
+
+
+async def send_renewal_email(
+    *,
+    recipient: str,
+    subscription_id: int,
+    nominal_usd: int,
+    billing_at: datetime,
+    amount_rub: Decimal,
+) -> None:
+    settings = get_settings()
+    moment = billing_at.astimezone(timezone.utc).strftime("%d.%m.%Y в %H:%M UTC")
+    message = EmailMessage()
+    message["From"] = settings.smtp_from_email
+    message["To"] = recipient
+    message["Subject"] = f"Продление подписки №{subscription_id} на Apple Gift Card"
+    message.set_content(
+        f"{moment} спишем {amount_rub:.2f} ₽ за продление подписки №{subscription_id} "
+        f"на Apple Gift Card ${nominal_usd}.\n\n"
+        "Сумма уже зафиксирована. Чтобы отключить автопродление, откройте раздел "
+        "«Подписки» в личном кабинете до списания."
+    )
+    await _deliver(message, failure_log="Failed to send renewal notice")
 
 
 async def send_subscription_cancelled_email(notice: SubscriptionCancelledNotice) -> None:
