@@ -1,5 +1,5 @@
 from collections.abc import Collection
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from sqlalchemy import select, update
@@ -70,6 +70,22 @@ class SubscriptionRepository:
             .order_by(Subscription.next_billing_at, Subscription.id)
         )
         return list(await self._session.scalars(statement))
+
+    async def lock_next_renewal_notice(self, as_of: datetime, after_id: int) -> Subscription | None:
+        statement = (
+            select(Subscription)
+            .where(
+                Subscription.id > after_id,
+                Subscription.status == SubscriptionStatus.active,
+                Subscription.next_billing_at > as_of,
+                Subscription.next_billing_at <= as_of + timedelta(hours=24),
+                Subscription.renewal_notified_at.is_(None),
+            )
+            .order_by(Subscription.id)
+            .limit(1)
+            .with_for_update(skip_locked=True)
+        )
+        return await self._session.scalar(statement)
 
     async def lock_next_due_for_billing(
         self,

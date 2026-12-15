@@ -39,7 +39,7 @@ class OrderFulfillmentUnavailable(Exception):
     pass
 
 
-def _get_order_id(payment: VerifiedPayment) -> int | None:
+def payment_order_id(payment: VerifiedPayment) -> int | None:
     value = payment.metadata.get("order_id")
     if isinstance(value, bool):
         return None
@@ -60,7 +60,7 @@ async def fulfill_verified_payment(
     if payment.status != "succeeded":
         return None
 
-    order_id = _get_order_id(payment)
+    order_id = payment_order_id(payment)
     if order_id is None:
         logger.warning("Verified YooKassa payment has no valid order_id metadata")
         return None
@@ -70,6 +70,10 @@ async def fulfill_verified_payment(
         logger.warning("Verified YooKassa payment refers to an unknown order")
         return None
     if order.status != OrderStatus.pending_payment:
+        return None
+
+    if order.external_payment_id is not None and order.external_payment_id != payment.id:
+        logger.warning("Verified payment does not match the stored payment ID")
         return None
 
     if payment.amount.currency != "RUB" or payment.amount.value != order.total_amount_rub:

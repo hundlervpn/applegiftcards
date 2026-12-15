@@ -4,6 +4,7 @@ from decimal import Decimal
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -19,11 +20,10 @@ from app.services.dunning import (
     MAX_DUNNING_ATTEMPTS,
     DunningNotice,
     customer_facing_decline_reason,
-    normalize_card_update_url,
     plan_dunning,
     retry_interval_phrase,
 )
-from app.services.email import build_dunning_email
+from app.services.email import build_dunning_email, send_dunning_notice
 from app.services.recurring_payments import (
     RecurringPaymentDeclined,
     charge_subscription,
@@ -33,7 +33,6 @@ from app.services.scheduler import run_billing_tick
 
 AS_OF = datetime(2026, 10, 23, 12, 0, tzinfo=timezone.utc)
 PRICE = Decimal("1500.00")
-CARD_URL = "https://shop.example/account/card?x=1&y=2"
 METHOD_ID = "pm_dunning_test"
 
 
@@ -70,15 +69,12 @@ def test_plan_dunning_rejects_naive_clock_and_negative_attempts():
         plan_dunning(-1, now=AS_OF, billing_at=AS_OF)
 
 
-def test_decline_reasons_and_card_link():
+def test_decline_reasons_and_retry_intervals():
     assert customer_facing_decline_reason("insufficient_funds") == "Недостаточно средств на карте."
     assert "заблокирована" in customer_facing_decline_reason("payment_method_restricted")
     assert "временно" in customer_facing_decline_reason("issuer_unavailable").lower()
     assert customer_facing_decline_reason(None) == "Банк отклонил платёж."
     assert customer_facing_decline_reason("not_a_known_code") == "Банк отклонил платёж."
-    assert normalize_card_update_url(CARD_URL) == CARD_URL
-    assert normalize_card_update_url("javascript:alert(1)").startswith("http://")
-    assert "\n" not in normalize_card_update_url("https://shop.example/card\nbcc")
     assert retry_interval_phrase(1) == "1 день"
     assert retry_interval_phrase(3) == "3 дня"
     assert retry_interval_phrase(5) == "5 дней"
@@ -91,7 +87,6 @@ def _notice(**overrides) -> DunningNotice:
         "subscription_id": 7,
         "nominal_usd": 10,
         "reason": "Недостаточно средств на карте.",
-        "card_update_url": CARD_URL,
         "attempts": 1,
         "retry_days": 1,
         "next_billing_at": AS_OF + timedelta(days=1),
@@ -100,20 +95,70 @@ def _notice(**overrides) -> DunningNotice:
     return DunningNotice(**values)
 
 
-def test_warning_email_contains_reason_and_card_update_link():
-    message = build_dunning_email(_notice(), from_email="no-reply@okno.example")
+@pytest.mark.parametrize("attempt,days", [(1, 1), (2, 3)])
+def test_warning_email_includes_support_contacts(monkeypatch, attempt, days):
+    monkeypatch.delenv("SUPPORT_TELEGRAM", raising=False)
+    monkeypatch.delenv("SUPPORT_EMAIL", raising=False)
+    settings = Settings(_env_file=None, database_url="test")
+    monkeypatch.setattr("app.services.email.get_settings", lambda: settings)
+    notice = _notice(
+        attempts=attempt, retry_days=days, next_billing_at=AS_OF + timedelta(days=days)
+    )
+    message = build_dunning_email(notice, from_email="no-reply@okno.example")
     plain = message.get_body(("plain",)).get_content()
     html = message.get_body(("html",)).get_content()
 
     assert message["To"] == "buyer@example.com"
     assert message["Subject"] == "Не удалось списать оплату подписки №7"
-    assert "Недостаточно средств на карте." in plain
-    assert CARD_URL in plain
-    assert "1 день" in plain
-    assert "Обновить карту" in html
-    assert "Недостаточно средств на карте." in html
-    assert "shop.example/account/card" in html
-    assert "автодоставки" in plain.lower() or "автосписание" in plain.lower()
+    for body in (plain, html):
+        assert notice.reason in body
+        assert retry_interval_phrase(days) in body
+        assert notice.next_billing_at.strftime("%d.%m.%Y %H:%M UTC") in body
+        assert "@window_to_support" in body
+        assert "oknovevropy23455@gmail.com" in body
+        assert "Обновить карту" not in body
+        assert "обновите карту" not in body
+        assert "/account/payment-method" not in body
+    assert "https://t.me/window_to_support" in plain
+    assert 'href="https://t.me/window_to_support"' in html
+    assert 'href="mailto:oknovevropy23455@gmail.com"' in html
+
+
+async def test_delivery_uses_configured_contacts_in_both_parts(monkeypatch):
+    monkeypatch.setenv("SUPPORT_TELEGRAM", "other_support")
+    monkeypatch.setenv("SUPPORT_EMAIL", "help+orders@example.com")
+    settings = Settings(
+        _env_file=None, database_url="test", smtp_user="mailer", smtp_password="test"
+    )
+    monkeypatch.setattr("app.services.email.get_settings", lambda: settings)
+    send = AsyncMock()
+    monkeypatch.setattr("app.services.email.aiosmtplib.send", send)
+    await send_dunning_notice(_notice())
+    send.assert_awaited_once()
+    message = send.await_args.args[0]
+    plain = message.get_body(("plain",)).get_content()
+    html = message.get_body(("html",)).get_content()
+    for part in (plain, html):
+        assert "@other_support" in part
+        assert "help+orders@example.com" in part
+        assert "@window_to_support" not in part
+        assert "oknovevropy23455@gmail.com" not in part
+    assert 'href="https://t.me/other_support"' in html
+    assert 'href="mailto:help+orders@example.com"' in html
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("support_telegram", "https://example.com"),
+        ("support_telegram", 'someone" onclick="bad'),
+        ("support_email", "not-an-email"),
+    ],
+)
+def test_invalid_support_contacts_are_rejected(field, value):
+    with pytest.raises(ValidationError) as exc:
+        Settings(_env_file=None, database_url="test", **{field: value})
+    assert exc.value.errors()[0]["loc"] == (field,)
 
 
 def test_cancellation_email_announces_the_end_of_autodelivery():
@@ -124,7 +169,6 @@ def test_cancellation_email_announces_the_end_of_autodelivery():
             retry_days=None,
             next_billing_at=None,
             reason="Карта заблокирована или банк ограничил платежи по ней.",
-            card_update_url="https://shop.example/should-not-appear",
         ),
         from_email="no-reply@okno.example",
     )
@@ -135,8 +179,8 @@ def test_cancellation_email_announces_the_end_of_autodelivery():
     assert "Автодоставка аннулирована" in plain
     assert "не будут" in plain
     assert "Карта заблокирована" in plain
-    assert "should-not-appear" not in plain
-    assert "should-not-appear" not in html
+    assert "Следующая попытка" not in plain
+    assert "Следующая попытка" not in html
     assert "Обновить карту" not in html
     assert "аннулирована" in html
 
@@ -156,7 +200,6 @@ def _settings() -> Settings:
         database_url="postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/awe",
         yookassa_shop_id="test-shop",
         yookassa_secret_key="test-secret",
-        card_update_url=CARD_URL,
     )
 
 
@@ -277,7 +320,6 @@ async def test_decline_marks_past_due_and_emails_the_reason(
     assert len(notices) == 1
     assert notices[0].kind == "retry"
     assert notices[0].reason == reason_text
-    assert notices[0].card_update_url == CARD_URL
     assert notices[0].retry_days == 1
     assert METHOD_ID not in notices[0].reason
 

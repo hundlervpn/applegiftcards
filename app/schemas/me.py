@@ -6,6 +6,10 @@ from app.models.enums import OrderStatus
 from app.money import Rub
 
 
+class ProfileResponse(BaseModel):
+    email: str = Field(description="Email владельца access-токена", examples=["buyer@example.com"])
+
+
 class GiftCardItem(BaseModel):
     nominal_usd: int = Field(description="Номинал подарочной карты в долларах США", examples=[10])
     code: str = Field(

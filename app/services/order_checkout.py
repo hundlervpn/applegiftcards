@@ -36,6 +36,7 @@ async def create_one_time_order_checkout(
             return_url=settings.payment_return_url,
             save_payment_method=subscription_owner_id is not None,
         )
+        order.external_payment_id = payment_session.external_payment_id
         await session.commit()
     except Exception:
         await session.rollback()

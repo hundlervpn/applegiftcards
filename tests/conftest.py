@@ -101,3 +101,4 @@ def _do_not_run_billing_scheduler(monkeypatch):
         return None
 
     monkeypatch.setattr("app.main.run_billing_scheduler", idle)
+    monkeypatch.setattr("app.main.run_payment_scheduler", idle)

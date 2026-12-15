@@ -1,0 +1,60 @@
+meta {
+  name: 08b My email
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v1/me
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Authorization: Bearer {{authToken}}
+}
+
+tests {
+  test("08b My email", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.eql({email: bru.getVar('runEmail').trim().toLowerCase()});
+  });
+}
+
+docs {
+  Адрес владельца обновлённого access-токена.
+}
+
+example {
+  name: 200 OK
+
+  request: {
+    url: {{baseUrl}}/api/v1/me
+    method: GET
+    headers: {
+      Accept: application/json
+      Authorization: Bearer {{authToken}}
+    }
+  }
+
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+
+    status: {
+      code: 200
+      text: OK
+    }
+
+    body: {
+      type: json
+      content: '''
+        {
+          "email": "buyer@example.com"
+        }
+      '''
+    }
+  }
+}

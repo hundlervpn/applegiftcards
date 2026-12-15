@@ -66,4 +66,4 @@ openspec validate --all --strict
 
 При ревью по `code-review-skill` оцените объём и риски изменений, проверьте архитектуру, затем изучите код и тесты построчно. Отдельно проверьте права доступа, транзакции и параллельные запросы. Зафиксируйте замечания и решение по PR.
 
-[Архитектура](docs/architecture.md) · [Миграции БД](migrations/versions/) · [Модель угроз](docs/threat-modeling-abuse-cases.md)
+[Пользовательские пути](docs/ux/README.md) · [Архитектура](docs/architecture.md) · [Миграции БД](migrations/versions/) · [Модель угроз](docs/threat-modeling-abuse-cases.md)
