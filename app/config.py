@@ -1,7 +1,7 @@
 from functools import lru_cache
 from ipaddress import ip_network
 
-from pydantic import SecretStr, field_validator
+from pydantic import EmailStr, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -34,8 +34,8 @@ class Settings(BaseSettings):
     telegram_admin_chat_id: str = ""
     low_stock_threshold: int = 3
     billing_scheduler_interval_seconds: int = 600
-    # Absolute http(s) link in the dunning email. Blank or unsafe values fall back.
-    card_update_url: str = "http://localhost:8000/account/payment-method"
+    support_telegram: str = Field(default="@window_to_support", pattern=r"^@?[A-Za-z0-9_]{5,32}$")
+    support_email: EmailStr = "oknovevropy23455@gmail.com"
 
     jwt_secret_key: str = "dev-insecure-jwt-secret-change-me"
     jwt_algorithm: str = "HS256"
