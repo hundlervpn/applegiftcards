@@ -21,7 +21,7 @@ from app.models.user import User
 from app.repositories.subscriptions import SubscriptionRepository
 from app.schemas.auth import RefreshRequest, TokenResponse, UserLogin, UserRegister
 from app.schemas.error import ErrorResponse
-from app.schemas.me import OrderHistoryResponse
+from app.schemas.me import OrderHistoryResponse, ProfileResponse
 from app.schemas.me_subscription import SubscriptionListResponse
 from app.schemas.payment_webhook import VerifiedPayment
 from app.services import tokens
@@ -39,7 +39,7 @@ REFRESH = "/api/v1/auth/refresh"
 ORDERS = "/api/v1/me/orders"
 SUBSCRIPTIONS = "/api/v1/me/subscriptions"
 ME = "/api/v1/me"
-ME_PATHS = (ORDERS, SUBSCRIPTIONS)
+ME_PATHS = (ME, ORDERS, SUBSCRIPTIONS)
 SECRET = "scrum-45-test-signing-secret-with-more-than-sixty-four-bytes-for-isolated-tests"
 PASSWORD = "DemoPass123"
 NOW = datetime(2026, 10, 24, 12, tzinfo=timezone.utc)
@@ -173,6 +173,10 @@ async def test_register_login_orders_subscriptions_and_refresh_end_to_end(client
     fresh_pair = TokenResponse.model_validate(refreshed.json())
     assert tokens.decode_access_token(fresh_pair.access_token) == user.id
     assert tokens.decode_refresh_token(fresh_pair.refresh_token) == user.id
+    for token in (pair.access_token, fresh_pair.access_token):
+        profile = await client.get(ME, headers=authorization(token))
+        assert profile.status_code == 200
+        assert profile.json() == {"email": "buyer@example.com"}
     fresh_history = await client.get(ORDERS, headers=authorization(fresh_pair.access_token))
     assert fresh_history.status_code == 200
     assert fresh_history.json() == orders.json()
@@ -764,12 +768,12 @@ async def test_swagger_and_openapi_expose_bearer_and_all_auth_me_routes(client):
         if path == ME or path.startswith(("/api/v1/auth/", "/api/v1/me/"))
     }
     assert paths == {REGISTER, LOGIN, REFRESH, ME, ORDERS, SUBSCRIPTIONS}
-    for path in paths:
-        method = "delete" if path == ME else "get" if path in ME_PATHS else "post"
+    operations = {(path, "get" if path in ME_PATHS else "post") for path in paths}
+    for path, method in operations | {(ME, "delete")}:
         operation = schema["paths"][path][method]
         assert operation["summary"] and operation["description"]
-        assert operation["tags"] == ["me" if path == ME or path in ME_PATHS else "auth"]
-        if path == ME or path in ME_PATHS:
+        assert operation["tags"] == ["me" if path in ME_PATHS else "auth"]
+        if path in ME_PATHS:
             assert operation["security"] == [{"BearerAuth": []}]
         else:
             assert not operation.get("security")
@@ -784,6 +788,7 @@ async def test_swagger_and_openapi_expose_bearer_and_all_auth_me_routes(client):
         (REGISTER, "post", "201", TokenResponse),
         (LOGIN, "post", "200", TokenResponse),
         (REFRESH, "post", "200", TokenResponse),
+        (ME, "get", "200", ProfileResponse),
         (ORDERS, "get", "200", OrderHistoryResponse),
         (SUBSCRIPTIONS, "get", "200", SubscriptionListResponse),
     ],
@@ -810,6 +815,7 @@ async def test_error_schemas_headers_and_examples_are_documented(client):
         (REFRESH, "post", ("401",)),
         (ORDERS, "get", ("401", "403", "503")),
         (SUBSCRIPTIONS, "get", ("401", "403", "503")),
+        (ME, "get", ("401",)),
         (ME, "delete", ("401", "403")),
     ):
         responses = schema["paths"][path][method]["responses"]
@@ -820,7 +826,7 @@ async def test_error_schemas_headers_and_examples_are_documented(client):
             assert content["schema"]["$ref"] == "#/components/schemas/ErrorResponse"
             for example in content["examples"].values():
                 ErrorResponse.model_validate(example["value"])
-        if path in ME_PATHS or path in (LOGIN, ME):
+        if path in ME_PATHS or path == LOGIN:
             assert responses["401"]["headers"]["WWW-Authenticate"]["example"] == "Bearer"
     for path in (REGISTER, LOGIN, REFRESH, ORDERS):
         method = "get" if path == ORDERS else "post"
