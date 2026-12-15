@@ -11,6 +11,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Numeric,
+    String,
     func,
     text,
 )
@@ -55,6 +56,7 @@ class Order(Base):
         comment='[{"nominal_usd":10,"quantity":2,"price_rub":1000.00}]',
     )
     total_amount_rub: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    external_payment_id: Mapped[str | None] = mapped_column(String(64), unique=True)
     reserved_until: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=text("now() + interval '15 minutes'"),
