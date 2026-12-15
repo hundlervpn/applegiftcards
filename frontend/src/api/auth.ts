@@ -113,3 +113,9 @@ export async function authorized<T>(config: AxiosRequestConfig) {
   }
   throw expired()
 }
+
+export async function deactivate() {
+  const response = await authorized<void>({ method: 'DELETE', url: '/api/v1/me' })
+  if (response.status !== 204) throw new ApiError('Сервер не подтвердил деактивацию.', 'http')
+  logout()
+}
