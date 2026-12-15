@@ -51,15 +51,11 @@ def _expected_key(subscription_id: int, billing_at: datetime) -> str:
     )
 
 
-CARD_UPDATE_URL = "https://shop.example/account/card"
-
-
 def _settings() -> Settings:
     return Settings(
         database_url="postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/awe",
         yookassa_shop_id="test-shop",
         yookassa_secret_key="test-secret",
-        card_update_url=CARD_UPDATE_URL,
     )
 
 
@@ -400,7 +396,7 @@ async def test_third_decline_cancels_without_taking_stock(db_session):
     notice = dunning.call_args.args[0]
     assert notice.kind == "cancelled"
     assert notice.reason == "Недостаточно средств на карте."
-    assert notice.card_update_url == CARD_UPDATE_URL
+    assert notice.next_billing_at is None
 
 
 async def test_amount_mismatch_does_not_fulfill(db_session):

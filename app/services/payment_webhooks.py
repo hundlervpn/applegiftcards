@@ -36,13 +36,19 @@ async def verify_yookassa_notification(
     if notification.event != f"payment.{payment.status}":
         logger.warning("YooKassa webhook rejected: event and payment status do not match")
         raise InvalidYooKassaNotification("Event does not match payment status")
+    verified_payment = await fetch_payment(payment.id, settings)
+    _check_notification(notification, verified_payment)
+    return verified_payment
+
+
+async def fetch_payment(payment_id: str, settings: Settings) -> VerifiedPayment:
     if not settings.yookassa_shop_id or not settings.yookassa_secret_key:
         logger.error("YooKassa verification credentials are not configured")
         raise YooKassaVerificationUnavailable(
             "YooKassa verification credentials are not configured"
         )
 
-    payment_id = quote(payment.id, safe="")
+    payment_id = quote(payment_id, safe="")
     try:
         async with httpx.AsyncClient(
             auth=httpx.BasicAuth(
@@ -99,7 +105,7 @@ async def verify_yookassa_notification(
             "YooKassa returned invalid JSON during payment verification"
         ) from exc
     try:
-        verified_payment = VerifiedPayment.model_validate(response_data)
+        return VerifiedPayment.model_validate(response_data)
     except ValidationError as exc:
         logger.warning(
             "YooKassa payment response failed schema validation (%s errors)",
@@ -109,6 +115,11 @@ async def verify_yookassa_notification(
             "YooKassa returned an unexpected payment response"
         ) from exc
 
+
+def _check_notification(
+    notification: YooKassaNotification, verified_payment: VerifiedPayment
+) -> None:
+    payment = notification.object
     mismatches = []
     if verified_payment.id != payment.id:
         mismatches.append("id")
@@ -124,5 +135,3 @@ async def verify_yookassa_notification(
             ", ".join(mismatches),
         )
         raise InvalidYooKassaNotification("YooKassa payment data does not match the notification")
-
-    return verified_payment

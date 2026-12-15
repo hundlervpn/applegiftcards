@@ -27,7 +27,6 @@ from app.services.dunning import (
     TRANSPORT_FAILURE_REASON,
     DunningNotice,
     customer_facing_decline_reason,
-    normalize_card_update_url,
     plan_dunning,
 )
 from app.services.email import send_dunning_notice, send_gift_card_code_email
@@ -157,6 +156,7 @@ async def charge_subscription(
         await session.rollback()
         raise RecurringChargeNotAllowed("nominal is not for sale")
 
+    amount_rub = locked.renewal_price_rub or price.price_rub
     user = await users_repo.get_by_id(session, locked.user_id)
     if user is None or not user.is_active or not user.email:
         await session.rollback()
@@ -182,7 +182,7 @@ async def charge_subscription(
         payment = await create_recurring_payment(
             shop_id=settings.yookassa_shop_id,
             secret_key=settings.yookassa_secret_key,
-            amount_rub=price.price_rub,
+            amount_rub=amount_rub,
             payment_method_id=token,
             idempotence_key=idempotence_key,
             description=f"Подписка №{locked.id}",
@@ -208,7 +208,6 @@ async def charge_subscription(
             locked,
             expected_billing_at=expected_billing_at,
             recipient_email=recipient_email,
-            card_update_url=settings.card_update_url,
             reason=TRANSPORT_FAILURE_REASON,
         )
         raise
@@ -226,7 +225,6 @@ async def charge_subscription(
             locked,
             expected_billing_at=expected_billing_at,
             recipient_email=recipient_email,
-            card_update_url=settings.card_update_url,
             reason=customer_facing_decline_reason(payment.cancellation_reason),
         )
         raise RecurringPaymentDeclined(
@@ -238,7 +236,7 @@ async def charge_subscription(
         payment.paid,
         payment.currency,
         payment.amount_value,
-        price.price_rub,
+        amount_rub,
     ):
         logger.warning(
             "Recurring charge for subscription %s was not successful: %s %s %s",
@@ -262,22 +260,24 @@ async def charge_subscription(
                     {
                         "nominal_usd": locked.nominal_usd,
                         "quantity": 1,
-                        "price_rub": _price_rub_json(price.price_rub),
+                        "price_rub": _price_rub_json(amount_rub),
                     }
                 ],
-                total_amount_rub=price.price_rub,
+                total_amount_rub=amount_rub,
                 paid_at=datetime.now(timezone.utc),
             ),
         )
         card.status = GiftCardStatus.reserved
         card.order_id = order.id
-        card.sale_price_rub = price.price_rub
+        card.sale_price_rub = amount_rub
         await session.flush()
         card.status = GiftCardStatus.sold
 
         locked.status = SubscriptionStatus.active
         locked.next_billing_at = expected_billing_at + _BILLING_PERIOD
         locked.dunning_attempts = 0
+        locked.renewal_price_rub = None
+        locked.renewal_notified_at = None
         delivery = GiftCardDelivery(
             order_id=order.id,
             recipient_email=recipient_email,
@@ -317,7 +317,6 @@ async def _record_dunning(
     *,
     expected_billing_at: datetime,
     recipient_email: str,
-    card_update_url: str,
     reason: str,
 ) -> None:
     """Фиксирует отказ в той же транзакции, что держала строку подписки и карту.
@@ -342,7 +341,6 @@ async def _record_dunning(
         subscription_id=locked.id,
         nominal_usd=locked.nominal_usd,
         reason=reason,
-        card_update_url=normalize_card_update_url(card_update_url),
         attempts=plan.dunning_attempts,
         retry_days=plan.retry_days,
         next_billing_at=None if plan.cancelled else plan.next_billing_at,

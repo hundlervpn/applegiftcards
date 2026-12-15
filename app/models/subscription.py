@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger,
@@ -8,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     Identity,
     Index,
+    Numeric,
     SmallInteger,
     String,
     func,
@@ -29,6 +31,10 @@ class Subscription(Base):
         CheckConstraint(
             "char_length(btrim(payment_method_id)) > 0",
             name="subscriptions_payment_method_id_check",
+        ),
+        CheckConstraint(
+            "renewal_price_rub > 0",
+            name="subscriptions_renewal_price_check",
         ),
         Index("ix_subscriptions_user_id", "user_id"),
         Index("ix_subscriptions_status_next_billing_at", "status", "next_billing_at"),
@@ -63,6 +69,8 @@ class Subscription(Base):
         server_default=text("'active'::subscription_status"),
     )
     next_billing_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    renewal_price_rub: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    renewal_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     dunning_attempts: Mapped[int] = mapped_column(
         SmallInteger,
         nullable=False,
