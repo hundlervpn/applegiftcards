@@ -15,11 +15,50 @@ async function inspect(bytes) {
   assert.equal(new Set(names).size, names.length, 'Duplicate variable collections')
   assert([...graph.variables.values()].some(v => v.name === 'action/primary'), 'Missing action/primary')
 
-  const flow = pages.find(p => p.name === '00 — Общий User Flow')
+  const numbers = pages.map(page => page.name.match(/^([0-9]{2}) — /)?.[1])
+  assert(!numbers.includes(undefined), 'Missing page number')
+  assert.deepEqual(numbers, [...new Set(numbers)].sort(), 'Duplicate or unordered page numbers')
+  const flow = pages.find(p => p.name === '01 — Путь покупателя')
   assert(flow, 'Missing User Flow')
   assert.equal(graph.getChildren(flow.id).length, 1, 'Expected one User Flow root')
-  const screens = nodes.filter(n => n.name.startsWith('Экран ·'))
-  assert(screens.length > 0, 'Missing screen previews')
+  const screens = []
+  function collectScreens(node) {
+    if (node.name.startsWith('Экран ·')) screens.push(node)
+    for (const child of graph.getChildren(node.id)) collectScreens(child)
+  }
+  collectScreens(flow)
+  assert(screens.length >= 58, 'Missing screen previews')
+  assert.equal(new Set(screens.map(n => n.name)).size, screens.length, 'Duplicate preview')
+  const purchase = pages.find(p => p.name === '02 — Покупка карты')
+  assert(purchase, 'Missing purchase page')
+  const boards = graph.getChildren(purchase.id)
+  for (const state of ['Витрина', 'Выбор региона', 'Выбор номинала']) {
+    const row = boards.find(n => n.name.includes(` / ${state} / `))
+    assert(row, `Missing responsive examples: ${state}`)
+    const views = graph.getChildren(row.id).filter(n => [390, 768, 1440].includes(n.width))
+    views.sort((a, b) => a.x - b.x)
+    assert.deepEqual(views.map(n => n.width), [390, 1440, 768], `Responsive order: ${state}`)
+    for (const [i, view] of views.entries()) {
+      if (i) assert(views[i - 1].x + views[i - 1].width <= view.x, `Overlap: ${view.name}`)
+      const sources = graph.getChildren(view.id).filter(n => n.type === 'INSTANCE')
+        .map(n => graph.getNode(graph.getNode(n.componentId)?.parentId)?.name)
+      for (const control of ['Регион карты', 'Выбор номинала']) {
+        assert(sources.includes(`Магазин / ${control}`), `Missing ${control}: ${view.name}`)
+      }
+    }
+  }
+  const fallback = boards.find(n => n.name.includes('Смена региона и ошибки'))
+  assert(fallback, 'Missing region examples')
+  const examples = graph.getChildren(fallback.id).filter(n => n.name.startsWith('Регион /'))
+  assert.equal(examples.length, 3, 'Missing region state')
+  const regions = examples.map(example => {
+    const select = graph.getChildren(example.id).find(n => n.name.startsWith('Регион /'))
+    assert(select, `Missing region select: ${example.name}`)
+    const trigger = graph.getChildren(select.id)[0]
+    return graph.getChildren(trigger.id).find(n => n.name === 'Страна')?.text
+  })
+  assert(regions.every(country => country && country !== 'США'), 'Region reverted to default')
+  assert.equal(new Set(regions).size, regions.length, 'Region overrides lost')
   for (const screen of screens) {
     assert(screen.fills.some(p => p.type === 'IMAGE' && p.visible !== false && p.opacity > 0),
       `Missing preview: ${screen.name}`)
