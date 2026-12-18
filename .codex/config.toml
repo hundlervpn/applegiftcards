@@ -1,0 +1,8 @@
+[mcp_servers.openpencil_local]
+command = "sh"
+args = ["design/mcp.sh"]
+env_vars = ["XDG_RUNTIME_DIR"]
+startup_timeout_sec = 30
+
+[mcp_servers.openpencil_local.env]
+OPENPENCIL_MCP_ROOT = "design"

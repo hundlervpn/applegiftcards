@@ -2,6 +2,10 @@
 
 Покупатель выбирает номинал в долларах, платит в рублях через ЮKassa и получает код карты на почту. Для разовой покупки достаточно email. Подписку можно оформить после входа и отменить в личном кабинете. Период автодоставки — 30 суток.
 
+## Дизайн
+
+Макеты и компоненты находятся в [design/AWE.fig](design/AWE.fig). [Инструкция для дизайнера и агента](openspec/specs/design-workflow/spec.md) описывает запуск локального OpenPencil, MCP и передачу правок через Git.
+
 ## Локальный запуск
 
 Из корня репозитория запустите Docker Compose. Если у вас уже есть `.env`, команда сохранит его.
@@ -46,6 +50,7 @@ pytest tests/
 | [Подписки](openspec/specs/subscriptions/spec.md) | Первая оплата, просмотр и отмена |
 | [Автосписания](openspec/specs/recurring-billing/spec.md) | Расписание, продление и отказ банка |
 | [Поддержка](openspec/specs/support/spec.md) | Создание и просмотр обращений |
+| [Дизайн](openspec/specs/design-workflow/spec.md) | Локальный OpenPencil, MCP и передача макетов через Git |
 
 Для работы со спецификациями нужны Node.js 22.20+ и [OpenSpec CLI](https://github.com/Fission-AI/OpenSpec).
 

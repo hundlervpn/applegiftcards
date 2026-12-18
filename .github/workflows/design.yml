@@ -1,0 +1,25 @@
+name: Design
+on:
+  push:
+    paths: ['design/**', '.github/workflows/design.yml']
+  pull_request:
+    paths: ['design/**', '.github/workflows/design.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: design/package-lock.json
+      - run: npm --prefix design ci --ignore-scripts
+      - run: npm --prefix design run check

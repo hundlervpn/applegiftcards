@@ -1,5 +1,12 @@
 # AWE — agent context
 
+## Дизайн AWE
+
+Перед работой с макетами прочитай [порядок работы](openspec/specs/design-workflow/spec.md).
+Рабочий документ — `design/AWE.fig`. Используй `openpencil_local` и проверяй путь через
+`list_documents`. Передавай явный `document_id`. При недоступности MCP не переключайся
+на Cloud. После сохранения выполни `npm --prefix design run check` из корня проекта.
+
 Backend магазина Apple Gift Cards. Требования к поведению сервиса — в `openspec/specs/`.
 
 ## Stack
