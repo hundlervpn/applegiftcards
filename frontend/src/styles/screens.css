@@ -223,3 +223,14 @@
   margin-bottom: 0.25rem;
   font-weight: 400;
 }
+.account-required {
+  display: flex;
+  align-items: center;
+  gap: var(--unit);
+  margin-top: 1.25rem;
+  font-size: 0.9375rem;
+  color: var(--ink);
+}
+.checkout .purchase-info p + p {
+  margin-top: 1rem;
+}

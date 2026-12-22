@@ -34,7 +34,7 @@ export function Layout() {
             <button onClick={() => dispatch(setNotice(''))}>Закрыть</button>
           </div>
         )}
-        <Suspense fallback={<p role="status">Загрузка…</p>}>
+        <Suspense key={pathname} fallback={<p role="status">Загрузка…</p>}>
           <Outlet />
         </Suspense>
       </main>

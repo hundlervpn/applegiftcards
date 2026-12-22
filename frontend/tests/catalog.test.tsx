@@ -17,7 +17,7 @@ it('guards selection and refreshes the available stock', async () => {
   ])
   const { user } = openApp()
   const choice = await screen.findByRole('combobox', { name: 'Номинал карты' })
-  expect(screen.getByRole('option', { name: /10.*999.*Осталось 3/ })).toBeEnabled()
+  expect(await screen.findByRole('option', { name: /10.*999.*Осталось 3/ })).toBeEnabled()
   expect(screen.getByRole('option', { name: /Нет в наличии/ })).toBeDisabled()
   await user.selectOptions(choice, '10')
   expect(screen.getByRole('link', { name: 'К оформлению' })).toHaveAttribute(
@@ -51,7 +51,8 @@ it('retries an error and shows an empty catalog', async () => {
 it('preserves the nominal and delivery mode through the login link', async () => {
   mockApi(() => [200, [card, { ...card, nominal_usd: 15 }]])
   const { user, router } = openApp()
-  await user.selectOptions(await screen.findByRole('combobox', { name: 'Номинал карты' }), '15')
+  await screen.findByRole('option', { name: /15.*999.*Осталось 3/ })
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Номинал карты' }), '15')
   await user.click(screen.getByRole('switch', { name: /Автодоставка/ }))
   await user.click(screen.getByRole('link', { name: 'Условия автодоставки' }))
   await user.click(await screen.findByText('Войти в аккаунт'))
@@ -146,4 +147,15 @@ it('rejects a checkout link for a region that is not for sale', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('только карты для аккаунтов США')
   expect(screen.queryByText(/999/)).toBeNull()
   expect(screen.queryByLabelText('Куда отправить код?')).toBeNull()
+})
+
+it('retains the checkout when signing in from the header', async () => {
+  mockApi(() => [200, [card]])
+  const path = '/checkout?nominal=10&mode=subscription'
+  const { user, router } = openApp(path)
+  await screen.findByText('Войти в аккаунт')
+  await user.click(screen.getByRole('link', { name: 'Войти' }))
+  expect(router.state.location.state.from).toBe(path)
+  await user.click(await screen.findByText('К условиям автодоставки'))
+  expect(router.state.location.pathname + router.state.location.search).toBe(path)
 })

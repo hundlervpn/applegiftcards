@@ -1,13 +1,15 @@
 import { useRef, useState } from 'react'
 import { Menu, X, LogOut, UserRound } from 'lucide-react'
 import { logout, useEmail } from '@/api/auth'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { brand } from '@/config/site'
 import { routes } from '@/config/routes'
 
 export default function Header() {
   const email = useEmail()
   const navigate = useNavigate()
+  const { pathname, search } = useLocation()
+  const returnTo = !email && pathname === routes.checkout ? { from: pathname + search } : undefined
   const [open, setOpen] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
   return (
@@ -51,8 +53,8 @@ export default function Header() {
             <button
               className="plain"
               onClick={() => {
+                navigate(routes.catalog, { replace: true, flushSync: true })
                 logout()
-                navigate(routes.catalog, { replace: true })
               }}
             >
               <LogOut size={18} />
@@ -60,7 +62,7 @@ export default function Header() {
             </button>
           )}
         </nav>
-        <Link className="enter" to={email ? routes.orders : routes.login}>
+        <Link className="enter" to={email ? routes.orders : routes.login} state={returnTo}>
           <UserRound size={20} aria-hidden="true" />
           <span>{email ? 'Кабинет' : 'Войти'}</span>
         </Link>
