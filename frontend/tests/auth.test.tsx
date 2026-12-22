@@ -63,3 +63,17 @@ it('discards late results after logout', async () => {
   logout()
   await expect(result).rejects.toMatchObject({ status: 401 })
 })
+
+it('hides the password again when leaving the code step and replaces the previous code on resend', async () => {
+  mockApi(() => [202])
+  const { user } = await fill('/register')
+  await user.click(screen.getByLabelText('Показать пароль'))
+  expect(screen.getByLabelText('Пароль')).toHaveAttribute('type', 'text')
+  await user.click(screen.getByText('Зарегистрироваться'))
+  await user.type(await screen.findByLabelText('Код из письма'), '00001111')
+  await user.click(screen.getByText('Отправить код ещё раз'))
+  await screen.findByText('Отправили новый код.')
+  expect(screen.getByLabelText('Код из письма')).toHaveValue('')
+  await user.click(screen.getByText('Изменить данные'))
+  expect(screen.getByLabelText('Пароль')).toHaveAttribute('type', 'password')
+})

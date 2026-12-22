@@ -18,8 +18,6 @@
   --border: #808697;
   --line: #dadfe9;
   --danger: #914310;
-  --critical: #73350b;
-  --success: #165acc;
   --radius: 12px;
   --panel: 24px;
   --unit: 0.5rem;
@@ -140,12 +138,12 @@ nav a.active {
   margin-left: auto;
 }
 footer {
+  border-top: 1px solid var(--line);
   padding: 1rem 0 1.5rem;
   font-size: 0.875rem;
   color: var(--muted);
 }
-footer a,
-.guide a {
+footer a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -217,17 +215,6 @@ p + button,
 p + section {
   margin-top: 1.5rem;
 }
-.guide {
-  max-width: 45rem;
-  margin: auto;
-}
-.guide ol {
-  padding-left: 1.25rem;
-}
-.guide li::marker {
-  color: var(--accent);
-  font-weight: 700;
-}
 button,
 .button {
   font: inherit;
@@ -256,18 +243,21 @@ button:active:enabled,
 .button:active {
   background: var(--pressed);
 }
-.secondary {
-  color: var(--hover);
-  background: var(--tint);
+.secondary,
+.destructive {
+  border: 1px solid var(--border);
+  color: var(--ink);
+  background: var(--paper);
 }
 .secondary:hover:enabled,
-.button.secondary:hover {
-  color: var(--pressed);
-  background: var(--backdrop);
+.button.secondary:hover,
+.destructive:hover:enabled {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--ink);
 }
 .plain,
-.icon,
-.destructive {
+.icon {
   background: transparent;
   color: var(--accent);
   padding: 0.5rem;
@@ -284,17 +274,11 @@ button:active:enabled,
 .mobile-toggle {
   display: none;
 }
-.destructive {
-  color: var(--danger);
-  padding-inline: 1rem;
-  border: 1px solid currentColor;
-}
-.destructive:hover:enabled,
 .danger {
-  background: var(--danger);
+  background: var(--ink);
 }
 .danger:hover:enabled {
-  background: var(--critical);
+  background: #373c4a;
 }
 button:disabled {
   background: var(--line);
@@ -313,20 +297,6 @@ dialog::backdrop {
   background: var(--tint);
   margin-bottom: 1.5rem;
   padding: 1rem 1.5rem;
-}
-.tabs {
-  gap: var(--unit);
-  margin-bottom: 1.5rem;
-}
-.tabs a {
-  padding: 0.5rem 1rem;
-  border-radius: var(--radius);
-}
-.tabs .active {
-  background: white;
-  text-decoration: none;
-  color: var(--hover);
-  font-weight: 600;
 }
 form,
 label {
@@ -432,14 +402,6 @@ label + [role='alert'] {
   }
 }
 @media (max-width: 36rem) {
-  .tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .tabs a {
-    justify-content: center;
-    padding: 0.5rem;
-  }
   .actions {
     gap: 0.75rem;
   }

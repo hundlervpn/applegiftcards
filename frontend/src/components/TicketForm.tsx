@@ -86,7 +86,9 @@ export default function TicketForm({ onSuccess }: { onSuccess: () => void }) {
           ? 'Заказ не найден. Выберите другой или снимите привязку.'
           : status === 422
             ? 'Проверьте тему, сообщение и выбранный заказ.'
-            : errorMessage(err),
+            : !status || status >= 500
+              ? 'Нет подтверждения отправки. Обновите список обращений, прежде чем отправлять ещё раз.'
+              : errorMessage(err),
       )
     } finally {
       setBusy(false)
@@ -94,16 +96,28 @@ export default function TicketForm({ onSuccess }: { onSuccess: () => void }) {
     }
   }
   return (
-    <form onSubmit={submit}>
+    <form
+      onSubmit={submit}
+      onChange={() => {
+        setCreated(null)
+        setError('')
+      }}
+    >
       <label>
         Тема
-        <input disabled={busy} value={subject} onChange={(e) => setSubject(e.target.value)} />
+        <input
+          placeholder="Например, не пришёл код"
+          disabled={busy}
+          value={subject}
+          onChange={(e) => setSubject(e.target.value)}
+        />
       </label>
       <label>
         Сообщение
         <textarea
           disabled={busy}
-          rows={5}
+          placeholder="Что произошло и что вы уже пробовали?"
+          rows={4}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
         />

@@ -111,3 +111,33 @@ it('loads the next page and clears private data on session expiry', async () => 
   expect(screen.queryByText(base.message)).toBeNull()
   expect(sessionStorage.getItem('awe.session')).toBeNull()
 })
+
+it('keeps the draft after an uncertain send and the receipt when the list fails', async () => {
+  let sends = 0
+  let offline = false
+  mockApi((c) => {
+    if (c.url?.endsWith('/login')) return [200, tokens]
+    if (c.method === 'post') {
+      if (++sends === 1) throw new Error('offline')
+      offline = true
+      return [201, { id: 42 }]
+    }
+    return offline ? [503] : [200, { tickets: [], total: 0 }]
+  })
+  await login()
+  const { user } = openApp('/me/support')
+  await screen.findByText('Обращений пока нет.')
+  fill()
+  await user.click(screen.getByText('Отправить обращение'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Обновите список')
+  await user.click(screen.getByText('Обновить обращения'))
+  await screen.findByText('Обращений пока нет.')
+  expect(screen.getByLabelText('Сообщение')).toHaveValue(' ' + base.message + ' ')
+  await user.click(screen.getByText('Отправить обращение'))
+  await screen.findByText('Повторить')
+  expect(screen.getByText('Обращение №42 отправлено.')).toBeVisible()
+  offline = false
+  await user.click(screen.getByText('Повторить'))
+  await screen.findByText('Обращений пока нет.')
+  expect(sends).toBe(2)
+})
