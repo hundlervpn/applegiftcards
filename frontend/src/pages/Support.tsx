@@ -1,3 +1,4 @@
+import { RefreshCw } from 'lucide-react'
 import { listTickets, type Ticket } from '@/api/support'
 import TicketForm from '@/components/TicketForm'
 import { Loading, Pagination } from '@/components/Results'
@@ -28,7 +29,7 @@ export default function Support() {
             <>
               {!data.tickets.length && <p>Обращений пока нет.</p>}
               {data.tickets.map((ticket) => (
-                <article key={ticket.id}>
+                <article className="ticket" key={ticket.id}>
                   <h3>
                     №{ticket.id} · {ticket.subject}
                   </h3>
@@ -36,7 +37,7 @@ export default function Support() {
                     {statusNames[ticket.status]} · {dateTime(ticket.created_at)}
                     {ticket.order_id ? ' · Заказ №' + ticket.order_id : ''}
                   </p>
-                  <p style={{ whiteSpace: 'pre-wrap' }}>{ticket.message}</p>
+                  <p className="ticket-body">{ticket.message}</p>
                 </article>
               ))}
               <Pagination
@@ -46,7 +47,8 @@ export default function Support() {
                 change={refresh}
               />
               <div className="actions">
-                <button type="button" className="secondary" onClick={() => refresh()}>
+                <button type="button" className="plain reload" onClick={() => refresh()}>
+                  <RefreshCw size={17} aria-hidden="true" />
                   Обновить обращения
                 </button>
               </div>

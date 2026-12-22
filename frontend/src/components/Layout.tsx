@@ -1,4 +1,4 @@
-import { Suspense } from 'react'
+import { Suspense, useEffect } from 'react'
 import { useEmail } from '@/api/auth'
 import {
   Navigate,
@@ -16,6 +16,9 @@ import Header from './Header'
 
 export function Layout() {
   const { pathname } = useLocation()
+  useEffect(() => {
+    document.documentElement.scrollTop = 0
+  }, [pathname])
   const message = useAppSelector(selectNotice)
   const dispatch = useAppDispatch()
   return (
@@ -35,7 +38,7 @@ export function Layout() {
           <Outlet />
         </Suspense>
       </main>
-      {pathname !== routes.catalog && (
+      {pathname !== routes.catalog && pathname !== routes.help && (
         <footer className="container">
           <span>{brand}</span>
           <Link to={routes.help}>Связаться с поддержкой</Link>
@@ -52,25 +55,23 @@ export function AccountLayout() {
       <Navigate replace to={routes.login} state={{ from: location.pathname + location.search }} />
     )
   return (
-    <>
-      <div className="account">
-        <div className="account-nav">
-          <h2>Личный кабинет</h2>
-          <p>{email}</p>
-          <nav className="tabs" aria-label="Личный кабинет">
-            <NavLink to={routes.orders}>Заказы</NavLink>
-            <NavLink to={routes.subscriptions}>Подписки</NavLink>
-            <NavLink to={routes.support}>Поддержка</NavLink>
-            <NavLink to={routes.profile} end>
-              Профиль
-            </NavLink>
-          </nav>
-        </div>
-        <div className="account-data">
-          <Outlet key={email} />
-        </div>
+    <div className="account">
+      <div className="account-nav">
+        <h2>Личный кабинет</h2>
+        <p>{email}</p>
+        <nav className="tabs" aria-label="Личный кабинет">
+          <NavLink to={routes.orders}>Заказы</NavLink>
+          <NavLink to={routes.subscriptions}>Подписки</NavLink>
+          <NavLink to={routes.support}>Поддержка</NavLink>
+          <NavLink to={routes.profile} end>
+            Профиль
+          </NavLink>
+        </nav>
       </div>
-    </>
+      <div className="account-data">
+        <Outlet key={email} />
+      </div>
+    </div>
   )
 }
 export function ErrorPage({ missing = false }: { missing?: boolean }) {

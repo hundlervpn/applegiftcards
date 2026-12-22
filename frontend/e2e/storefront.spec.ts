@@ -7,7 +7,7 @@ function customer() {
 async function auth(page: Page, person: ReturnType<typeof customer>, register = true) {
   await page.goto(register ? '/register' : '/login')
   await page.getByLabel('Электронная почта').fill(person.email)
-  await page.getByLabel('Пароль').fill(person.password)
+  await page.getByLabel('Пароль', { exact: true }).fill(person.password)
   await page
     .getByRole('button', { name: register ? 'Зарегистрироваться' : 'Войти', exact: true })
     .click()
@@ -149,7 +149,7 @@ test('intercepted guest registration keeps the verification code and opens past 
   )
   await page.goto('/register')
   await page.getByLabel('Электронная почта').fill(account.email)
-  await page.getByLabel('Пароль').fill(account.password)
+  await page.getByLabel('Пароль', { exact: true }).fill(account.password)
   await page.getByText('Зарегистрироваться').click()
   const field = page.getByLabel('Код из письма')
   await field.fill('99999999')
@@ -157,7 +157,13 @@ test('intercepted guest registration keeps the verification code and opens past 
   await expect(page.getByRole('alert')).toContainText('Неверный')
   await field.fill('01234567')
   await page.getByText('Подтвердить').click()
+  const reveal = page.getByText('Получить код')
+  await expect(reveal).toBeVisible()
+  await expect(page.getByText('DEMO-ORDER-72')).toHaveCount(0)
+  await reveal.click()
   await expect(page.getByText('DEMO-ORDER-72')).toBeVisible()
+  await page.getByText('Скрыть код').click()
+  await expect(page.getByText('DEMO-ORDER-72')).toHaveCount(0)
   expect(attempts).toBe(3)
 })
 test('intercepted active subscription requires confirmation and updates once', async ({ page }) => {
