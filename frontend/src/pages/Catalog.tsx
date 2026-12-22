@@ -1,148 +1,202 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowRight, ChevronDown, RefreshCw, Mail, Globe, CalendarDays } from 'lucide-react'
+import {
+  ArrowUpRight,
+  ChevronDown,
+  ChevronRight,
+  CircleHelp,
+  Globe,
+  Mail,
+  RefreshCw,
+} from 'lucide-react'
+import type { Product } from '@/api/catalog'
 import { price } from '@/config/format'
 import { routes } from '@/config/routes'
 import Gift from '@/components/Gift'
 import { useAppDispatch, useAppSelector } from '@/store'
-import { available, selectCard, loadCatalog } from '@/store/catalog'
+import {
+  available,
+  loadCatalog,
+  regions,
+  selectCard,
+  selectRegion,
+  type Region,
+} from '@/store/catalog'
+import '@/styles/catalog.css'
+
+function NominalField({ card }: { card?: Product }) {
+  const dispatch = useAppDispatch()
+  const { items, ready, error, selectionReset, region, request } = useAppSelector((s) => s.catalog)
+  const supported = region === 'US'
+  const inStock = ready && items.some(available)
+  const retry = !!error || (ready && !items.length)
+
+  function message() {
+    if (!supported) return 'Пока доступны только карты для аккаунтов США.'
+    if (error) return error
+    if (!ready) return 'Загружаем каталог…'
+    if (!items.length) return 'Каталог пока пуст.'
+    if (selectionReset === 'soldOut' && inStock)
+      return 'Выбранная карта закончилась. Выберите другой номинал.'
+    if (selectionReset === 'region' && inStock) return 'Выберите номинал в долларах США.'
+  }
+
+  return (
+    <div className="nominal-field">
+      <div className="select-top">
+        <label htmlFor="nominal">Номинал карты</label>
+        {supported && (
+          <button className="plain" disabled={!!request} onClick={() => dispatch(loadCatalog())}>
+            <RefreshCw size={16} aria-hidden="true" />
+            {retry ? 'Повторить' : 'Обновить остатки'}
+          </button>
+        )}
+      </div>
+      <div className="select-wrap">
+        <select
+          id="nominal"
+          disabled={!inStock}
+          aria-describedby="stock-hint"
+          value={card ? card.nominal_usd : ''}
+          onChange={(e) => dispatch(selectCard(Number(e.target.value)))}
+        >
+          <option disabled value="">
+            {!supported
+              ? 'Недоступно в этом регионе'
+              : ready && !inStock
+                ? 'Нет карт в наличии'
+                : 'Выберите номинал'}
+          </option>
+          {ready &&
+            items.map((p) => (
+              <option key={p.nominal_usd} value={p.nominal_usd} disabled={!available(p)}>
+                ${p.nominal_usd} · {price(p.price_rub)} ·{' '}
+                {available(p) ? 'Осталось ' + p.available_count : 'Нет в наличии'}
+              </option>
+            ))}
+        </select>
+        {card && (
+          <span className="selected-value" aria-hidden="true">
+            ${card.nominal_usd} <span>·</span> {price(card.price_rub)}
+          </span>
+        )}
+        <ChevronDown size={21} aria-hidden="true" />
+      </div>
+      <div id="stock-hint" role={error ? 'alert' : 'status'}>
+        {message()}
+        {ready && !!items.length && !inStock && <p>Все карты распроданы.</p>}
+      </div>
+    </div>
+  )
+}
 
 export default function Catalog() {
   const dispatch = useAppDispatch()
   const [params, setParams] = useSearchParams()
   const recurring = params.get('mode') === 'subscription'
-  const { items, ready, error, selected, changed, request } = useAppSelector((s) => s.catalog)
+  const { items, ready, selected, region } = useAppSelector((s) => s.catalog)
+  const help = useRef<HTMLDialogElement>(null)
+  const showHelp = () => help.current?.showModal()
   useEffect(() => {
+    if (region !== 'US') return
     const task = dispatch(loadCatalog())
     return () => task.abort()
-  }, [dispatch])
-  const card = ready ? items.find((p) => p.nominal_usd === selected && available(p)) : undefined
+  }, [dispatch, region])
+  const card =
+    ready && region === 'US'
+      ? items.find((p) => p.nominal_usd === selected && available(p))
+      : undefined
   const checkout =
     routes.checkout + '?nominal=' + selected + (recurring ? '&mode=subscription' : '')
+  const action = recurring ? 'Условия автодоставки' : 'К оформлению'
   return (
-    <div className="storefront">
-      <div className="product">
-        <p className="eyebrow">App Store US</p>
-        <h1>
-          Apple Gift Card <span>для США</span>
-        </h1>
-        <p className="lead">Пополняйте баланс Apple и оплачивайте приложения, игры и подписки.</p>
-        <Gift nominal={card?.nominal_usd} />
-      </div>
-      <section className="purchase" aria-label="Выбор карты">
-        <h2>Выберите карту</h2>
-        <p className="region-note">
-          Карта подходит только для аккаунтов Apple с регионом США. Код придёт на почту после
-          оплаты.
-        </p>
-        <div className="switch" role="group" aria-label="Способ покупки">
-          <button aria-pressed={!recurring} onClick={() => setParams({}, { replace: true })}>
-            Разово
-          </button>
+    <div className="catalog">
+      <div className="catalog-title">
+        <h1>Apple Gift Card</h1>
+        <div className="region-row">
+          <div className="select-wrap">
+            <label htmlFor="region">Регион аккаунта</label>
+            <select
+              id="region"
+              value={region}
+              onChange={(e) => dispatch(selectRegion(e.target.value as Region))}
+            >
+              {Object.entries(regions).map(([id, { name, currency }]) => (
+                <option key={id} value={id}>
+                  {name} · {currency}
+                </option>
+              ))}
+            </select>
+            <span className="selected-value" aria-hidden="true">
+              {regions[region].name}
+            </span>
+            <ChevronDown size={21} aria-hidden="true" />
+          </div>
           <button
-            aria-pressed={recurring}
-            onClick={() => setParams({ mode: 'subscription' }, { replace: true })}
+            className="icon"
+            aria-label="Как проверить регион аккаунта?"
+            aria-haspopup="dialog"
+            onClick={showHelp}
           >
-            Автодоставка
+            <CircleHelp size={20} />
           </button>
         </div>
-        {error ? (
-          <p role="alert">{error}</p>
-        ) : !ready ? (
-          <p role="status">Загружаем каталог…</p>
-        ) : (
-          <>
-            {changed && <p role="status">Выбранная карта закончилась. Выберите другой номинал.</p>}
-            {!items.length ? (
-              <p role="status">Каталог пока пуст.</p>
-            ) : (
-              <>
-                <div className="select-top">
-                  <label htmlFor="nominal">Номинал карты</label>
-                  <button
-                    className="plain"
-                    disabled={!!request}
-                    onClick={() => dispatch(loadCatalog())}
-                  >
-                    <RefreshCw size={15} />
-                    Обновить остатки
-                  </button>
-                </div>
-                <div className="select-wrap">
-                  <select
-                    id="nominal"
-                    value={selected ?? ''}
-                    onChange={(e) => dispatch(selectCard(Number(e.target.value)))}
-                  >
-                    <option disabled value="">
-                      Выберите номинал
-                    </option>
-                    {items.map((p) => (
-                      <option key={p.nominal_usd} value={p.nominal_usd} disabled={!available(p)}>
-                        ${p.nominal_usd} · {price(p.price_rub)} ·{' '}
-                        {available(p) ? 'Осталось ' + p.available_count : 'Нет в наличии'}
-                      </option>
-                    ))}
-                  </select>
-                  {card && (
-                    <div className="selected-value" aria-hidden="true">
-                      <strong>${card.nominal_usd}</strong>
-                      <span>{price(card.price_rub)}</span>
-                    </div>
-                  )}
-                  <ChevronDown size={20} />
-                </div>
-                {!items.some(available) && <p role="status">Все карты распроданы.</p>}
-              </>
-            )}
-          </>
-        )}
-        {(error || (ready && !items.length)) && (
-          <button className="secondary" onClick={() => dispatch(loadCatalog())}>
-            Повторить
-          </button>
-        )}
-        <dl className="details">
-          <div>
-            <dt>
-              <Globe size={18} />
-              Регион карты
-            </dt>
-            <dd>США</dd>
-          </div>
-          <div>
-            <dt>
-              <Mail size={18} />
-              Доставка
-            </dt>
-            <dd>На почту после оплаты</dd>
-          </div>
-          {recurring && (
-            <div>
-              <dt>
-                <CalendarDays size={18} />
-                Период
-              </dt>
-              <dd>Каждые 30 дней</dd>
-            </div>
-          )}
+      </div>
+      <Gift />
+      <NominalField card={card} />
+      <div className="delivery">
+        <button
+          className="plain"
+          role="switch"
+          aria-checked={recurring}
+          aria-describedby="delivery-hint"
+          onClick={() => setParams(recurring ? {} : { mode: 'subscription' }, { replace: true })}
+        >
+          Автодоставка каждые 30 дней
+          <span aria-hidden="true" />
+        </button>
+        <p id="delivery-hint">
+          {recurring
+            ? 'Для автодоставки нужен аккаунт. Цена продления может измениться. Отключить можно в кабинете.'
+            : 'Разовая покупка без регистрации'}
+        </p>
+      </div>
+      <div className="catalog-total">
+        <dl aria-live="polite">
+          <dt>{recurring ? 'Первый платёж' : 'Итого'}</dt>
+          <dd>{card ? price(card.price_rub) : '—'}</dd>
         </dl>
-        {recurring && (
-          <p className="hint">
-            Для автодоставки нужен аккаунт. Цена продления может измениться. Отключить списания
-            можно в кабинете.
-          </p>
-        )}
-        {card && (
-          <Link className="button primary-action" to={checkout}>
-            {recurring ? 'Автодоставка' : 'Проверить заказ'} · {price(card.price_rub)}
-            <ArrowRight size={19} />
+        {card ? (
+          <Link className="button" to={checkout}>
+            {action}
           </Link>
+        ) : (
+          <button disabled>{action}</button>
         )}
-        <Link className="under" to={routes.activate}>
-          Как активировать карту?
+        <p>
+          <Mail size={18} aria-hidden="true" />
+          Код придёт на почту после оплаты
+        </p>
+      </div>
+      <footer>
+        <button className="plain" aria-haspopup="dialog" onClick={showHelp}>
+          <Globe size={18} aria-hidden="true" />
+          Как проверить регион аккаунта?
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+        <Link to={routes.help}>
+          Помощь с покупкой <ArrowUpRight size={18} aria-hidden="true" />
         </Link>
-      </section>
+      </footer>
+      <dialog ref={help} aria-labelledby="region-title">
+        <h2 id="region-title">Как проверить регион аккаунта?</h2>
+        <p>
+          На iPhone откройте «Настройки», нажмите на своё имя и выберите «Медиаматериалы и покупки»
+          → «Просмотреть» → «Страна или регион».
+        </p>
+        <p>Регион карты должен совпадать с регионом аккаунта Apple.</p>
+        <button onClick={() => help.current?.close()}>Понятно</button>
+      </dialog>
     </div>
   )
 }
