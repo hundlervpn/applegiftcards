@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import {
   ArrowUpRight,
   ChevronDown,
@@ -93,13 +93,21 @@ function NominalField({ card }: { card?: Product }) {
 export default function Catalog() {
   const dispatch = useAppDispatch()
   const [params, setParams] = useSearchParams()
+  const { state } = useLocation()
   const recurring = params.get('mode') === 'subscription'
   const { items, ready, selected, region } = useAppSelector((s) => s.catalog)
   const help = useRef<HTMLDialogElement>(null)
   const showHelp = () => help.current?.showModal()
+  const restore = useRef(region === 'US' ? Number(state?.nominal) || undefined : undefined)
   useEffect(() => {
-    if (region !== 'US') return
-    const task = dispatch(loadCatalog())
+    if (region !== 'US') {
+      restore.current = undefined
+      return
+    }
+    const task = dispatch(loadCatalog(restore.current))
+    task.then((action) => {
+      if (loadCatalog.fulfilled.match(action)) restore.current = undefined
+    })
     return () => task.abort()
   }, [dispatch, region])
   const card =

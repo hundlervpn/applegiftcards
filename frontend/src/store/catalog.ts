@@ -4,7 +4,7 @@ import { errorMessage } from '@/api/client'
 export const available = (card: Product) => card.is_available && card.available_count > 0
 export const loadCatalog = createAsyncThunk(
   'catalog/load',
-  async (_, { signal, rejectWithValue }) => {
+  async (_: number | undefined, { signal, rejectWithValue }) => {
     try {
       return await getCatalog(signal)
     } catch (e) {
@@ -63,6 +63,10 @@ const catalog = createSlice({
         state.items = action.payload
         state.request = undefined
         state.ready = true
+        if (action.meta.arg !== undefined && state.selectionReset !== 'region') {
+          state.selected = action.meta.arg
+          state.selectionReset = undefined
+        }
         if (state.selected === null && !state.selectionReset) {
           const preferred =
             state.items.find((p) => p.nominal_usd === 10 && available(p)) ??
