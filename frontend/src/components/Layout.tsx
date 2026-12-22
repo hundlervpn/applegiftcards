@@ -35,10 +35,12 @@ export function Layout() {
           <Outlet />
         </Suspense>
       </main>
-      <footer className="container">
-        <span>{brand}</span>
-        <Link to={routes.help}>Связаться с поддержкой</Link>
-      </footer>
+      {pathname !== routes.catalog && (
+        <footer className="container">
+          <span>{brand}</span>
+          <Link to={routes.help}>Связаться с поддержкой</Link>
+        </footer>
+      )}
     </>
   )
 }

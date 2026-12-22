@@ -24,7 +24,7 @@ export default function Header() {
     >
       <div className="container topbar">
         <Link className="wordmark" to={routes.catalog}>
-          <img src="/gift.svg" width="37" height="35" alt="" />
+          <img src="/gift.svg" width="32" height="32" alt="" />
           {brand}
         </Link>
         <button
@@ -44,7 +44,7 @@ export default function Header() {
           aria-label="Основное меню"
           onClick={() => setOpen(false)}
         >
-          <NavLink to={routes.catalog}>Каталог</NavLink>
+          <NavLink to={routes.catalog}>Карты</NavLink>
           <NavLink to={routes.activate}>Как активировать</NavLink>
           <NavLink to={routes.help}>Помощь</NavLink>
           {email && (
@@ -60,9 +60,9 @@ export default function Header() {
             </button>
           )}
         </nav>
-        <Link className="button secondary enter" to={email ? routes.orders : routes.login}>
-          {email && <UserRound size={18} />}
-          {email ? 'Кабинет' : 'Войти'}
+        <Link className="enter" to={email ? routes.orders : routes.login}>
+          <UserRound size={20} aria-hidden="true" />
+          <span>{email ? 'Кабинет' : 'Войти'}</span>
         </Link>
       </div>
     </header>

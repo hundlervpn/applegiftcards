@@ -1,16 +1,5 @@
-export default function Gift({ nominal }: { nominal?: number | null }) {
-  return (
-    <div className="art" aria-hidden="true">
-      <div className="pacific">
-        <div>
-          <strong>Apple Gift Card</strong>
-          <span>US</span>
-        </div>
-        <div>
-          <strong>{nominal ? '$' + nominal : '—'}</strong>
-          <span>A W E</span>
-        </div>
-      </div>
-    </div>
-  )
+import card from '@/assets/apple-gift-card.webp'
+
+export default function Gift() {
+  return <img className="art" src={card} alt="" width="1536" height="1024" fetchPriority="high" />
 }

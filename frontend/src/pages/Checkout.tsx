@@ -25,7 +25,7 @@ export default function Checkout() {
           Изменить выбор
         </Link>
         <h1>{recurring ? 'Автодоставка' : 'Разовая покупка'}</h1>
-        <Gift nominal={item?.nominal_usd} />
+        <Gift />
       </div>
       <section className="purchase">
         <h2>Проверка заказа</h2>
