@@ -89,3 +89,61 @@ it('deactivates only on confirmation and 204', async () => {
   expect(screen.getByText(/Аккаунт деактивирован/)).toBeVisible()
   expect(sessionStorage.length).toBe(0)
 })
+
+it.each(['timeout', '503', 'unexpected'])(
+  'rechecks the status after %s without repeating the cancellation',
+  async (failure) => {
+    let sends = 0
+    mockApi((c) => {
+      if (c.url?.endsWith('/login')) return [200, tokens]
+      if (c.method === 'post') {
+        sends++
+        if (failure === 'timeout') throw new Error('offline')
+        return failure === '503' ? [503] : [200, { id: 42, status: 'cancelled' }]
+      }
+      return [200, { subscriptions: [{ ...sub, status: sends ? 'cancelled' : 'active' }] }]
+    })
+    await login()
+    const { user } = openApp('/me/subscriptions')
+    await user.click(await screen.findByText('Отключить автопродление'))
+    await user.click(within(screen.getByRole('dialog')).getByText('Отключить'))
+    expect(await screen.findByText('Автопродление отключено')).toBeVisible()
+    expect(screen.queryByText('Отключить автопродление')).toBeNull()
+    expect(screen.queryByText('Следующее списание')).toBeNull()
+    expect(sends).toBe(1)
+  },
+)
+it('avoids a second cancellation while the list still shows an old status', async () => {
+  let sends = 0
+  let reads = 0
+  mockApi((c) => {
+    if (c.url?.endsWith('/login')) return [200, tokens]
+    if (c.method === 'post') {
+      sends++
+      return [503]
+    }
+    reads++
+    if (reads === 3) return [503]
+    return [
+      200,
+      {
+        subscriptions: [
+          { ...sub, status: reads >= 4 ? 'cancelled' : 'active', card_mask: '1234567890123456' },
+        ],
+      },
+    ]
+  })
+  await login()
+  const { user } = openApp('/me/subscriptions')
+  await screen.findByText('Данные карты недоступны')
+  expect(screen.queryByText(/1234567890123456/)).toBeNull()
+  await user.click(screen.getByText('Отключить автопродление'))
+  await user.click(within(screen.getByRole('dialog')).getByText('Отключить'))
+  expect(await screen.findByText(/Нет подтверждения отмены/)).toBeVisible()
+  expect(screen.queryByText('Отключить автопродление')).toBeNull()
+  expect(screen.queryByText('Автопродление отключено')).toBeNull()
+  await user.click(screen.getByText('Обновить подписки'))
+  await user.click(await screen.findByText('Повторить'))
+  expect(await screen.findByText('Автопродление отключено')).toBeVisible()
+  expect(sends).toBe(1)
+})

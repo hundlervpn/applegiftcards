@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, CircleAlert, CreditCard, Mail } from 'lucide-react'
+import { ChevronLeft, CircleAlert, CreditCard, LockKeyhole, Mail } from 'lucide-react'
 import { useEmail } from '@/api/auth'
 import { getCatalog } from '@/api/catalog'
 import CardSummary from '@/components/CardSummary'
@@ -65,7 +65,7 @@ export default function Checkout() {
       <Link className="back" to={back} state={supported ? { nominal } : undefined}>
         <ChevronLeft size={18} aria-hidden="true" /> Изменить выбор
       </Link>
-      <h1>{recurring ? 'Автодоставка' : 'Проверка заказа'}</h1>
+      <h1>{recurring ? (email && item ? 'Первый платёж' : 'Автодоставка') : 'Проверка заказа'}</h1>
       {!data ? (
         <Loading error={error} retry={refresh} />
       ) : !item ? (
@@ -86,15 +86,40 @@ export default function Checkout() {
           </div>
           {recurring ? (
             <div className="purchase-info">
-              <h2>Новая карта каждые 30 дней</h2>
-              <p>Цена продления может измениться. Отключить автопродление можно в кабинете.</p>
-              {email && <p>Код придёт на {email}</p>}
+              {email ? (
+                <>
+                  <h2>Почта для доставки</h2>
+                  <p>{email}</p>
+                  <p>
+                    После оплаты и сохранения способа платежа пришлём первый код. Затем раз в 30
+                    дней будем списывать стоимость карты и присылать новый код.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h2>Новая карта каждые 30 дней</h2>
+                  <p>
+                    Первый код придёт на почту после оплаты. Каждые 30 дней мы будем списывать
+                    стоимость новой карты и отправлять код на ту же почту.
+                  </p>
+                </>
+              )}
+              <p>
+                Цена может измениться. Заранее сообщим сумму и дату списания. Отключить
+                автопродление можно в кабинете.
+              </p>
+              {!email && (
+                <p className="account-required">
+                  <LockKeyhole size={17} aria-hidden="true" />
+                  Для автодоставки нужен аккаунт
+                </p>
+              )}
             </div>
           ) : (
             <DeliveryEmail account={email} />
           )}
           <dl className="total">
-            <dt>{recurring ? 'Первый платёж' : 'Итого'}</dt>
+            <dt>{recurring && !email ? 'Первый платёж' : 'Итого'}</dt>
             <dd>{price(item.price_rub)}</dd>
           </dl>
           {recurring && !email ? (
@@ -112,7 +137,9 @@ export default function Checkout() {
                 <CreditCard size={22} aria-hidden="true" />
                 <div>
                   <strong>Оплата временно недоступна</strong>
-                  <p>Заказ не создан. Деньги не списаны.</p>
+                  <p>
+                    {recurring ? 'Подписка не оформлена.' : 'Заказ не создан.'} Деньги не списаны.
+                  </p>
                 </div>
               </div>
               <Link className="under" to={routes.help}>

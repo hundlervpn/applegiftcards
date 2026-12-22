@@ -18,6 +18,7 @@ async function logout(page: Page) {
   const menu = page.getByRole('button', { name: 'Открыть меню' })
   if (await menu.isVisible()) await menu.click()
   await page.getByRole('button', { name: 'Выйти' }).click()
+  await expect(page).toHaveURL('/')
   await expect(page.getByRole('link', { name: 'Войти', exact: true })).toBeVisible()
 }
 test.beforeEach(async ({ request }) => {
@@ -89,6 +90,11 @@ test('real users, support, logout, session restoration and isolated accounts', a
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(page.getByText(first.email).first()).toBeVisible()
+  await page.getByText('Деактивировать аккаунт').click()
+  await dialog.getByRole('button', { name: 'Деактивировать', exact: true }).click()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByText(/Аккаунт деактивирован/)).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Войти', exact: true })).toBeVisible()
 })
 test('intercepted network error, sold-out catalog and unavailable deep link', async ({ page }) => {
   await page.route('**/api/v1/catalog', (route) => route.abort(), { times: 1 })
@@ -231,4 +237,33 @@ test('region guidance, keyboard navigation and a new choice after returning to U
   await page.getByRole('link', { name: 'Изменить выбор' }).click()
   await expect(page.getByRole('switch')).toBeChecked()
   await expect(page.getByRole('link', { name: 'Условия автодоставки' })).toBeVisible()
+})
+
+test('real registration and login return to the same renewal without starting a payment', async ({
+  page,
+}) => {
+  const account = customer()
+  const posts: string[] = []
+  page.on('request', (req) => {
+    if (req.method() === 'POST') posts.push(new URL(req.url()).pathname)
+  })
+  await auth(page, account)
+  await logout(page)
+  const select = page.getByRole('combobox', { name: 'Номинал карты' })
+  const selected = select.locator('option:enabled').last()
+  await expect(selected).toBeAttached()
+  const nominal = await selected.getAttribute('value')
+  expect(nominal).toBeTruthy()
+  await select.selectOption(nominal!)
+  await page.getByRole('switch', { name: /Автодоставка/ }).click()
+  await page.getByText('Условия автодоставки').click()
+  await page.getByText('Войти в аккаунт').click()
+  await page.getByLabel('Электронная почта').fill(account.email)
+  await page.getByLabel('Пароль', { exact: true }).fill(account.password)
+  await page.getByRole('button', { name: 'Войти', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Первый платёж' })).toBeVisible()
+  await expect(page.locator('.card-summary')).toContainText('$' + nominal)
+  await expect(page.getByText(account.email, { exact: true })).toBeVisible()
+  await expect(page.getByText(/Подписка не оформлена/)).toBeVisible()
+  expect(posts).toEqual(['/api/v1/auth/register', '/api/v1/auth/login'])
 })

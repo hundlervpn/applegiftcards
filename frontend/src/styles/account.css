@@ -208,3 +208,53 @@
     padding-inline: 0.75rem;
   }
 }
+.subscription .card-summary {
+  margin: 1.5rem 0;
+}
+.subscription > .secondary {
+  margin-top: 1.25rem;
+}
+.subscription .help-link {
+  display: flex;
+  width: fit-content;
+}
+.overdue {
+  color: var(--danger);
+}
+.renewal-details {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1.25rem;
+}
+.renewal-details div {
+  display: flex;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.renewal-details div + div {
+  margin-top: 0.875rem;
+}
+.renewal-details dt {
+  color: var(--muted);
+}
+.renewal-details dd {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.account .check-renewal {
+  display: flex;
+  width: min(100%, 22rem);
+  margin-bottom: 1.5rem;
+}
+.account .payment-note {
+  margin-bottom: 1.5rem;
+}
+@media (max-width: 36rem) {
+  .subscription .button,
+  .subscription .help-link {
+    justify-content: center;
+    width: 100%;
+  }
+}

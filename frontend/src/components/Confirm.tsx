@@ -5,6 +5,7 @@ type ConfirmProps = {
   description: string
   confirmLabel: string
   busy: boolean
+  disabled?: boolean
   onConfirm: () => void
 }
 export default function Confirm({
@@ -13,6 +14,7 @@ export default function Confirm({
   description,
   confirmLabel,
   busy,
+  disabled,
   onConfirm,
 }: ConfirmProps) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -23,7 +25,7 @@ export default function Confirm({
         className="destructive"
         type="button"
         aria-haspopup="dialog"
-        disabled={busy}
+        disabled={busy || disabled}
         onClick={() => ref.current?.showModal()}
       >
         {busy ? 'Сохраняем…' : action}
@@ -38,7 +40,7 @@ export default function Confirm({
           <button
             className="danger"
             type="button"
-            disabled={busy}
+            disabled={busy || disabled}
             onClick={() => {
               ref.current?.close()
               onConfirm()
