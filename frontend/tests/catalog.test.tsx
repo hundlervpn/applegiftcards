@@ -122,3 +122,28 @@ it('disables checkout when a refresh sells out the whole catalog', async () => {
   expect(screen.getByRole('combobox', { name: 'Номинал карты' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'К оформлению' })).toBeDisabled()
 })
+
+it('shows the reviewed amount, checks guest email and restores the chosen nominal after a reload', async () => {
+  const api = mockApi(() => [200, [card, { ...card, nominal_usd: 20, price_rub: '1999.55' }]])
+  const { user } = openApp('/checkout?nominal=20')
+  const field = await screen.findByLabelText('Куда отправить код?')
+  expect(screen.getByText(/1\s999,55/)).toBeVisible()
+  expect(screen.getByText('Оплата временно недоступна')).toBeVisible()
+  await user.type(field, 'client@')
+  await user.tab()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Укажите адрес целиком')
+  await user.type(field, 'example.org')
+  expect(screen.queryByRole('alert')).toBeNull()
+  await user.click(screen.getByText('Изменить выбор'))
+  await screen.findByRole('link', { name: 'К оформлению' })
+  expect(screen.getByRole('combobox', { name: 'Номинал карты' })).toHaveValue('20')
+  expect(api.mock.calls.every(([c]) => c.method === 'get')).toBe(true)
+})
+
+it('rejects a checkout link for a region that is not for sale', async () => {
+  mockApi(() => [200, [card]])
+  openApp('/checkout?region=PL&nominal=10')
+  expect(await screen.findByRole('alert')).toHaveTextContent('только карты для аккаунтов США')
+  expect(screen.queryByText(/999/)).toBeNull()
+  expect(screen.queryByLabelText('Куда отправить код?')).toBeNull()
+})

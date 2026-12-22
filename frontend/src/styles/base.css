@@ -26,7 +26,7 @@
   --gutter: clamp(1.25rem, 5vw, 5.5rem);
   --pad: clamp(1.25rem, 3vw, 2.5rem);
   color: var(--ink);
-  background: var(--surface);
+  background: var(--paper);
 }
 * {
   box-sizing: border-box;
@@ -46,7 +46,7 @@ dd {
   min-height: 100dvh;
 }
 .container {
-  width: min(calc(100% - var(--gutter) * 2), 70rem);
+  width: min(calc(100% - var(--gutter) * 2), 79rem);
   margin-inline: auto;
 }
 main {
@@ -232,7 +232,7 @@ button,
 .button {
   font: inherit;
   font-weight: 600;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   color: var(--paper);
   background: var(--accent);
   border: 0;
@@ -244,7 +244,7 @@ button,
   cursor: pointer;
   border-radius: var(--radius);
   padding: 0.75rem 1.25rem;
-  min-height: 48px;
+  min-height: 54px;
   text-decoration: none;
 }
 button:hover:enabled,
@@ -354,7 +354,7 @@ textarea {
   font:
     400 1rem/1.5 'Onest Variable',
     sans-serif;
-  min-height: 48px;
+  min-height: 54px;
   padding: 0.75rem 1rem;
   border-radius: var(--radius);
 }

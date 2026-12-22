@@ -1,9 +1,3 @@
-body:has(.catalog) {
-  background: var(--paper);
-}
-body:has(.catalog) .container {
-  width: min(calc(100% - var(--gutter) * 2), 79rem);
-}
 main:has(.catalog) {
   padding-block: 3.125rem 0;
 }
